@@ -84,3 +84,5 @@ Desktop.ini
 
 # Accidental nested clone from the earlier repository setup.
 /NEXUS_implementation/
+nexus/checkpoints_multi_object/
+__pycache__/
