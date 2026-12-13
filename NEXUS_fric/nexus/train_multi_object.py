@@ -264,6 +264,8 @@ def make_dynamics(args: argparse.Namespace, default_particle_radius: float) -> t
         external_force_scale=args.external_force_scale,
         integrator=args.integrator,
         gravity=(0.0, args.gravity_y, 0.0),
+        floor_friction=getattr(args, "floor_friction", "none"),
+        friction_eps=getattr(args, "friction_eps", 0.14),
     )
 
 
@@ -535,6 +537,8 @@ def build_argparser() -> argparse.ArgumentParser:
     p.add_argument("--external_force_scale", type=float, default=1.0)
     p.add_argument("--gravity_y", type=float, default=-4.0)
     p.add_argument("--integrator", default="semi_implicit")
+    p.add_argument("--floor_friction", default="none", choices=["none", "prox", "smooth"], help="object-floor Coulomb friction step; none = original NEXUS")
+    p.add_argument("--friction_eps", type=float, default=0.14, help="smoothing speed, floor_friction=smooth only")
     p.add_argument("--n_substeps", type=int, default=4)
     p.add_argument("--force_clip", type=float, default=0.0)
     p.add_argument("--acc_clip", type=float, default=100.0)
