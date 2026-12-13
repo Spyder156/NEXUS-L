@@ -262,11 +262,15 @@ def step(world: World, st, h: float, f_ext=None, tau_ext=None, kin_v=None, kin_w
             return (v_[ia] + cross(w_[ia], ra)) - (v_[ib] + cross(w_[ib], rb))
 
         un0 = (relvel(v, w) * n).sum(1)
+        # normal velocity target, continuous in gap (speculative contacts): an open gap may close exactly
+        # within this step (u_n >= -gap/h); overlap beyond the slop is pushed out at rate beta; a real impact
+        # (fast approach that closes the gap this step) bounces back with e * approach speed.
         approach = (-un0).clamp_min(0.0)
-        hit = (gap <= 0) | (approach * h > gap)
-        bounce = torch.where(approach > 2 * world.gravity * h, e * approach, torch.zeros_like(approach))
+        will_hit = approach * h > gap
+        bounce_on = will_hit & (approach > 2 * world.gravity * h)
         push_out = beta * (-gap - slop).clamp_min(0.0) / h
-        target = torch.where(hit, torch.maximum(bounce, push_out), -gap / h)
+        base = torch.where(gap > 0, -gap / h, push_out)
+        target = torch.where(bounce_on, torch.maximum(e * approach, base), base)
         ln = torch.zeros_like(gap); lt1 = torch.zeros_like(gap); lt2 = torch.zeros_like(gap)
         nb_ = len(world.shapes)
         key = (ia * nb_ + ib) * 1_000_000 + ct["pid"]
