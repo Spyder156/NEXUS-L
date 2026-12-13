@@ -5,3 +5,4 @@ __pycache__/
 NEXUS_fric/nexus/checkpoints_multi_object/
 viz/nexus_friction_probes.html
 .github/
+viz/nexus_l_results.html
