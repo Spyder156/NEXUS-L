@@ -203,3 +203,84 @@ def find_contacts(world: World, st, margin: float):
     if not rows["ia"]:
         return None
     return {k: torch.cat(v) for k, v in rows.items()}
+
+
+def tangents(n: torch.Tensor):
+    """Two unit tangents orthogonal to unit normals n (C, 3)."""
+    ref = torch.where((n[:, 0].abs() < 0.9)[:, None], torch.tensor([1.0, 0, 0], dtype=n.dtype).expand_as(n),
+                      torch.tensor([0, 0, 1.0], dtype=n.dtype).expand_as(n))
+    t1 = cross(n, ref); t1 = t1 / t1.norm(dim=1, keepdim=True)
+    return t1, cross(n, t1)
+
+
+def step(world: World, st, h: float, f_ext=None, tau_ext=None, kin_v=None, kin_w=None, iters: int = 40,
+         margin: float = 0.01, beta: float = 0.2, slop: float = 5e-4, contact_params=None):
+    """One time step of length h [s]. f_ext, tau_ext: (n, 3) world force [N] / torque [N m] on each body.
+    kin_v, kin_w: (n, 3) velocities imposed on kinematic (mass 0) bodies. contact_params(ct) -> (mu, e) per
+    contact may override the per-body values (this is where a learned head plugs in).
+    Returns the new state and the contact info (with impulses) for diagnostics."""
+    m, inv_m, _, I_b_inv = world.tensors()
+    dyn = (m > 0)
+    R = quat_to_mat(st["q"])
+    I_w_inv = R @ I_b_inv @ R.transpose(1, 2)                          # world-frame inverse inertia
+    I_w = R @ torch.stack([inertia_body(s, mm) for s, mm in zip(world.shapes, world.mass)]) @ R.transpose(1, 2)
+    v, w = st["v"].clone(), st["w"].clone()
+    g = torch.tensor([0.0, -world.gravity, 0.0], dtype=world.dtype)
+    F = torch.zeros_like(v) if f_ext is None else f_ext
+    T = torch.zeros_like(w) if tau_ext is None else tau_ext
+    # 1) free motion (dynamic bodies); kinematic bodies take their imposed velocity
+    v = torch.where(dyn[:, None], v + h * (g + F * inv_m[:, None]), v if kin_v is None else kin_v)
+    gyro = cross(w, (I_w @ w[..., None])[..., 0])
+    w = torch.where(dyn[:, None], w + h * (I_w_inv @ (T - gyro)[..., None])[..., 0], w if kin_w is None else kin_w)
+
+    ct = find_contacts(world, st, margin)
+    if ct is not None:
+        ia, ib, n, gap = ct["ia"], ct["ib"], ct["n"], ct["gap"]
+        ra, rb = ct["p"] - st["x"][ia], ct["p"] - st["x"][ib]
+        t1, t2 = tangents(n)
+        if contact_params is None:
+            mu_b = torch.tensor(world.mu, dtype=world.dtype); e_b = torch.tensor(world.e, dtype=world.dtype)
+            mu = torch.sqrt(mu_b[ia] * mu_b[ib]); e = torch.maximum(e_b[ia], e_b[ib])
+        else:
+            mu, e = contact_params(ct)
+        # mass splitting: each body's inverse mass/inertia scaled by its number of contacts
+        cnt = torch.zeros(len(m), dtype=world.dtype).index_add_(0, ia, torch.ones_like(gap)).index_add_(0, ib, torch.ones_like(gap))
+
+        def k_eff(d):
+            ja, jb = cross(ra, d), cross(rb, d)
+            ka = inv_m[ia] + (ja * (I_w_inv[ia] @ ja[..., None])[..., 0]).sum(1)
+            kb = inv_m[ib] + (jb * (I_w_inv[ib] @ jb[..., None])[..., 0]).sum(1)
+            return (cnt[ia] * ka + cnt[ib] * kb).clamp_min(1e-12)
+
+        Kn, Kt1, Kt2 = k_eff(n), k_eff(t1), k_eff(t2)
+
+        def relvel(v_, w_):
+            return (v_[ia] + cross(w_[ia], ra)) - (v_[ib] + cross(w_[ib], rb))
+
+        un0 = (relvel(v, w) * n).sum(1)
+        approach = (-un0).clamp_min(0.0)
+        hit = (gap <= 0) | (approach * h > gap)
+        bounce = torch.where(approach > 2 * world.gravity * h, e * approach, torch.zeros_like(approach))
+        push_out = beta * (-gap - slop).clamp_min(0.0) / h
+        target = torch.where(hit, torch.maximum(bounce, push_out), -gap / h)
+        ln = torch.zeros_like(gap); lt1 = torch.zeros_like(gap); lt2 = torch.zeros_like(gap)
+        for _ in range(iters):
+            u = relvel(v, w)
+            ln_new = (ln + (target - (u * n).sum(1)) / Kn).clamp_min(0.0)
+            a1 = lt1 - (u * t1).sum(1) / Kt1
+            a2 = lt2 - (u * t2).sum(1) / Kt2
+            mag = torch.sqrt(a1 * a1 + a2 * a2 + 1e-30)
+            s = torch.clamp(mu * ln_new / mag, max=1.0)               # Coulomb cone projection
+            a1, a2 = a1 * s, a2 * s
+            P = (ln_new - ln)[:, None] * n + (a1 - lt1)[:, None] * t1 + (a2 - lt2)[:, None] * t2
+            ln, lt1, lt2 = ln_new, a1, a2
+            dv = torch.zeros_like(v).index_add_(0, ia, P).index_add_(0, ib, -P) * inv_m[:, None]
+            L = torch.zeros_like(w).index_add_(0, ia, cross(ra, P)).index_add_(0, ib, -cross(rb, P))
+            v = v + torch.where(dyn[:, None], dv, torch.zeros_like(dv))
+            w = w + torch.where(dyn[:, None], (I_w_inv @ L[..., None])[..., 0], torch.zeros_like(L))
+        ct.update({"ln": ln, "lt1": lt1, "lt2": lt2, "mu": mu, "e": e})
+    # 3) integrate pose
+    x = st["x"] + h * v
+    q = quat_mul(quat_exp(h * w), st["q"])
+    q = q / q.norm(dim=1, keepdim=True)
+    return {"x": x, "q": q, "v": v, "w": w}, ct
