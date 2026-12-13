@@ -740,6 +740,8 @@ def build_dataset(args: argparse.Namespace) -> None:
         xn, scale, center = normalize_object(xf, float(args.normalize_diameter))
         geoms.append(ShapeGeom(p, si, xn, idx, scale, center, meta))
     k_tuples = parse_k_tuples(args.k_values or default_k_tuples(int(args.n_objects)), int(args.n_objects))
+    mu_list = [float(m) for m in str(args.floor_mu_values).split(",") if m.strip()] or [0.0]
+    print(f"[floor_mu] sampled per episode from {mu_list}")
     print(f"[k] {len(k_tuples)} tuples: {k_tuples[:5]}{'...' if len(k_tuples)>5 else ''}")
     episodes: List[Dict[str, object]] = []
     chunk_id = 0
@@ -758,7 +760,9 @@ def build_dataset(args: argparse.Namespace) -> None:
             for k_idx, kvals in enumerate(k_tuples):
                 sim_rng = np.random.RandomState(int(args.seed) + 33 * group_idx + 71 * rep + 1009 * k_idx)
                 edges, rest, coef_k1, edge_oid = build_global_springs(rest_list, np.asarray(kvals, dtype=np.float32), args, sim_rng)
-                pos_dyn, vel_dyn, diag = simulate(init.x0, init.v0, init.object_id, edges, rest, edge_oid, np.asarray(kvals, dtype=np.float32), ext_base, gravity, args)
+                mu_rng = np.random.RandomState(int(args.seed) + 7919 * group_idx + 104729 * rep + 31 * k_idx)
+                floor_mu = float(mu_list[int(mu_rng.randint(len(mu_list)))])
+                pos_dyn, vel_dyn, diag = simulate(init.x0, init.v0, init.object_id, edges, rest, edge_oid, np.asarray(kvals, dtype=np.float32), ext_base, gravity, args, floor_mu=floor_mu)
                 pos, vel, x_init, types, env_normals = append_floor(pos_dyn, vel_dyn, np.concatenate([x for x in [init.x0]], axis=0), floor_pts, floor_normals)
                 if floor_pts is not None and floor_pts.size:
                     object_id = np.concatenate([init.object_id, -np.ones((floor_pts.shape[0],), dtype=np.int64)], axis=0)
@@ -783,7 +787,7 @@ def build_dataset(args: argparse.Namespace) -> None:
                     "k_values": np.asarray(kvals, dtype=np.float32), "k_triplet": np.asarray(kvals, dtype=np.float32), "k": np.asarray(kvals, dtype=np.float32), "E": np.asarray(kvals, dtype=np.float32),
                     "extra_force": extra_force, "extra_mask": extra_mask, "gravity_force": gravity_force, "gravity_mask": gravity_mask,
                     "total_force": total_force, "total_mask": total_mask, "ext_force": ext_force, "ext_mask": ext_mask,
-                    "floor_height": np.float32(args.floor_height), "env_normals": env_normals.astype(np.float32),
+                    "floor_height": np.float32(args.floor_height), "env_normals": env_normals.astype(np.float32), "floor_mu": np.float32(floor_mu),
                     "has_floor": np.int64(str(args.floor_mode) != "none"), "has_gravity": np.int64(str(args.gravity_mode) != "never"), "has_external_force": np.int64(fmeta.get("force_active", 0)),
                     "n_obj": np.int64(n_obj), "n_env": np.int64(n_total - n_obj), "n_obj_each": np.int64(args.target_n_obj_each),
                     "group_index": np.int64(group_idx), "multi_index": np.int64(group_idx), "repeat_index": np.int64(rep), "k_tuple_index": np.int64(k_idx),
@@ -875,6 +879,7 @@ def build_argparser() -> argparse.ArgumentParser:
     p.add_argument("--force_duration_max", type=int, default=8)
     p.add_argument("--force_total", type=str2bool, default=False)
     p.add_argument("--ext_force_save_mode", default="extra", choices=["extra", "total"])
+    p.add_argument("--floor_mu_values", default="", help="comma list of object-floor Coulomb coefficients, one sampled per episode; empty = frictionless (original)")
     return p
 
 
