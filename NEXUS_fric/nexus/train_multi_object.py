@@ -120,6 +120,7 @@ def model_kwargs_for_step(batch: Dict[str, Any], s: int) -> Dict[str, Any]:
         "total_mask": batch["rollout_total_mask"][s] if "rollout_total_mask" in batch else batch.get("total_mask", None),
         "ext_force": batch["rollout_ext_force"][s] if "rollout_ext_force" in batch else batch.get("ext_force", None),
         "ext_mask": batch["rollout_ext_mask"][s] if "rollout_ext_mask" in batch else batch.get("ext_mask", None),
+        "floor_mu": batch.get("floor_mu", None),  # used only when the model has floor_friction != "none"
     }
 
 
