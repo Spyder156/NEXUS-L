@@ -1,0 +1,21 @@
+5a) s = 0.15: A placed over B's pockets, then released
+    A bottom y: start 0.210 -> end 0.040 (floor contact at y<0.04); B top layer y = 0.190; closest A-B centre distance ever = 0.103 (touch if < 0.08)
+
+5b) s = 0.06: push A with rho*g per particle from frame 12; A's slip relative to B after 1.5 s
+    rho=0.05 (mu_req=0.048): slip = -0.0000  (-0.00 lattice cells)  -> LOCKED
+    rho=0.10 (mu_req=0.096): slip = +0.0000  (+0.00 lattice cells)  -> LOCKED
+    rho=0.20 (mu_req=0.193): slip = +0.0002  (+0.00 lattice cells)  -> LOCKED
+    rho=0.40 (mu_req=0.386): slip = +0.0004  (+0.01 lattice cells)  -> LOCKED
+    rho=0.80 (mu_req=0.771): slip = +2.5757  (+42.93 lattice cells)  -> SLIDES  [A left B at t=1.38s]
+
+5b) s = 0.10: push A with rho*g per particle from frame 12; A's slip relative to B after 1.5 s
+    rho=0.05 (mu_req=0.048): slip = +0.0005  (+0.00 lattice cells)  -> LOCKED
+    rho=0.10 (mu_req=0.096): slip = +0.0006  (+0.01 lattice cells)  -> LOCKED
+    rho=0.20 (mu_req=0.193): slip = +0.0008  (+0.01 lattice cells)  -> LOCKED
+    rho=0.40 (mu_req=0.386): slip = +0.0011  (+0.01 lattice cells)  -> LOCKED
+    rho=0.80 (mu_req=0.771): slip = +0.0021  (+0.02 lattice cells)  -> LOCKED
+
+5c) s = 0.06: kick A sideways at frame 12; slip speed left (fraction of u0) vs time after kick
+    u0=0.25: t=0.00s:+0.81  t=0.08s:+0.51  t=0.25s:+0.40  t=0.50s:+0.22  t=0.75s:-0.08  t=1.00s:+0.03  t=1.25s:+0.01  t=1.46s:-0.03
+    u0=0.50: t=0.00s:+0.88  t=0.08s:+0.81  t=0.25s:+0.35  t=0.50s:+0.33  t=0.75s:+0.20  t=1.00s:-0.17  t=1.25s:+0.22  t=1.46s:+0.00
+    u0=1.00: t=0.00s:+0.94  t=0.08s:+0.92  t=0.25s:+0.65  t=0.50s:+0.37  t=0.75s:+0.40  t=1.00s:+0.26  t=1.25s:+0.20  t=1.46s:+0.18
