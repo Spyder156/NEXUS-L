@@ -1,0 +1,147 @@
+<div class="wrap">
+<header class="top">
+  <div class="eyebrow">NEXUS-L · 13 Dec 2026 · github.com/Spyder156/NEXUS-L</div>
+  <h1>Friction in NEXUS, then rigid bodies</h1>
+  <p class="lede">Two pieces of work. First, Coulomb friction added inside NEXUS and trained. Second, a new rigid-body engine in the same spirit as NEXUS (physics structure, with learned parts to come), tested against exact answers and against MuJoCo.</p>
+</header>
+
+<div class="verdict">
+  <h2>Bottom line</h2>
+  <ul>
+    <li><span class="tag yes">Friction</span>NEXUS + friction has 34% lower error after 48 frames than the original, and it now stops sliding boxes. Two issues remain: stopping distances vary too little with μ, and it is worse than the original when μ = 0.</li>
+    <li><span class="tag yes">Rigid engine</span>It passes all 8 known-answer tests. Boxes cannot squash or sink by construction, and it runs stably at video frame rate.</li>
+    <li><span class="tag no">vs MuJoCo</span>With the true μ and no learning, it is about 40 mm and 18–20° off after 1 s of pushing. Closing that gap is the job of the learned contact part, and you need to choose what it learns (bottom of the page).</li>
+  </ul>
+</div>
+
+<!-- ============================================================ PART A -->
+<section class="test" id="fric">
+  <div class="test-head"><span class="num">Part A</span><h2>Friction inside NEXUS, trained</h2></div>
+  <dl class="plain">
+    <dt>What</dt><dd>Coulomb friction added to NEXUS as a capped velocity update: each step, sliding speed at the floor is reduced by up to μ × floor push. The floor push comes from NEXUS's own learned contact, and μ is an input. With friction off, NEXUS is bit-identical to the original.</dd>
+    <dt>Setup</dt><dd>1,848 two-object episodes from their simulator, with friction added (μ ∈ {0, 0.15, 0.3, 0.5, 0.8}). Original NEXUS vs NEXUS + friction, same data and settings, 12 epochs, scored on <span data-f-n></span> held-out episodes.</dd>
+    <dt>Result</dt><dd class="result">After 48 frames: original 0.448, with friction 0.297 (lower is better). The original can't stop anything; with friction, boxes stop.</dd>
+  </dl>
+  <div class="row2">
+    <figure>
+      <div class="fig-title">Error vs how far ahead it predicts</div>
+      <div class="panel"><svg class="chart" id="f-h" role="img" aria-label="Error versus prediction horizon"></svg></div>
+      <div class="legend" id="f-h-legend"></div>
+      <figcaption>Average particle position error, where objects are about 1 unit across. The two models are the same for the first 6 frames, while the objects are still in the air.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Error after 48 frames, by μ</div>
+      <div class="panel"><svg class="chart" id="f-mu" role="img" aria-label="Error by friction coefficient"></svg></div>
+      <div class="legend" id="f-mu-legend"></div>
+      <figcaption>The original gets worse as μ grows, because it can never stop anything. With friction, the error is flat for μ > 0, but it is worse at μ = 0. That is still unexplained (24 episodes).</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Kicked flat box: how far it slides</div>
+      <div class="panel"><svg class="chart" id="f-probe" role="img" aria-label="Slide distance versus friction coefficient"></svg></div>
+      <div class="legend" id="f-probe-legend"></div>
+      <figcaption>The original slides 2 m whatever μ is. With friction the box stops, and more μ means a shorter slide, but the curve is flatter than the truth: it stops too early at low μ and too late at high μ.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Validation loss during training</div>
+      <div class="panel"><svg class="chart" id="f-loss" role="img" aria-label="Validation loss per epoch"></svg></div>
+      <div class="legend" id="f-loss-legend"></div>
+      <figcaption>Validation uses 24-step rollouts. Training switches to longer rollouts at epochs 4 and 8.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ PART B -->
+<section class="test" id="rigid">
+  <div class="test-head"><span class="num">Part B</span><h2>Rigid NEXUS: a rigid-body engine</h2></div>
+  <dl class="plain">
+    <dt>Idea</dt><dd>Like your physics-class problem: rigidity is built into the coordinates. Each object is a position, an orientation and two velocities, so it cannot squash. Contacts are constraints whose force (the Lagrange multiplier) can only push, and friction is capped at μ × push.</dd>
+    <dt>Each step</dt><dd>1) Move freely under gravity and any push. 2) At every touching point, solve the contact forces: no penetration, bounce e, friction cap μ. Done as repeated velocity updates, stable at any step size. 3) Update position and orientation.</dd>
+    <dt>Tested</dt><dd class="result">8 known-answer tests, all pass (table below). Three bugs of mine were caught by these tests and fixed: a faulty departure detector, contacts flickering at the 0.5 mm slop boundary, and objects freezing up to 10 mm before touching.</dd>
+  </dl>
+
+  <div class="row2">
+    <figure>
+      <div class="fig-title">Your class problem: ball off a sphere, sliding</div>
+      <div class="panel"><canvas class="sim" id="b1a-sim" aria-label="Ball sliding off a sphere"></canvas><div class="player" id="b1a-player"></div></div>
+      <figcaption>The dashed line is where theory says it leaves (cos θ = 2/3). The orange dot is where the engine's contact force reached zero.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Same ball rolling (μ = 100)</div>
+      <div class="panel"><canvas class="sim" id="b1b-sim" aria-label="Ball rolling off a sphere"></canvas><div class="player" id="b1b-player"></div></div>
+      <figcaption>Rolling stores some energy in spin, so the ball stays on longer (cos θ = 10/17). The white line on the ball shows its spin.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Tipping: tall box kicked at 3 m/s</div>
+      <div class="panel"><canvas class="sim" id="b3-sim" aria-label="Tall box sliding versus tipping"></canvas><div class="player" id="b3-player"></div></div>
+      <figcaption>Theory: a sliding box tips only if μ > width ÷ height = 1/3. Top: μ = 0.30, it slides and stays upright. Bottom: μ = 0.37, it tips over.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Collision: A at 1 m/s into B at rest, equal mass</div>
+      <div class="panel"><canvas class="sim" id="b7-sim" aria-label="Two-box collision"></canvas><div class="player" id="b7-player"></div></div>
+      <figcaption>Top: no bounce (e = 0), both move off at 0.5 m/s. Bottom: full bounce (e = 1), A stops and B leaves at 1 m/s. Momentum is exactly conserved in both.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Bounce: ball dropped from 1 m</div>
+      <div class="panel"><svg class="chart" id="b6" role="img" aria-label="Ball height over time for three bounciness values"></svg></div>
+      <div class="legend" id="b6-legend"></div>
+      <figcaption>Dashed lines mark the theoretical rebound heights, e² × 1 m.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">All known-answer tests</div>
+      <div class="panel tablewrap"><table id="b-table"></table></div>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ PART C -->
+<section class="test" id="mj">
+  <div class="test-head"><span class="num">Part C</span><h2>Rigid engine vs MuJoCo (no learning yet)</h2></div>
+  <dl class="plain">
+    <dt>Setup</dt><dd>MuJoCo is the independent truth. A 1 cm finger pushes box A for 1.5 s; in half the episodes, box B sits in the way. Sizes, masses, μ, push height, offset and speed are random. Our engine is given the same scene and the true μ.</dd>
+    <dt>Result</dt><dd class="result">After 1 s: 46 mm and 20° off with contact points spread over each face, 39 mm and 18° with MuJoCo-style corner contacts. Ours turns more in most episodes.</dd>
+    <dt>Why</dt><dd>1) How a rigid box's weight spreads over its base is undetermined, and that spread sets how hard it resists turning. 2) MuJoCo's contacts are slightly soft, ours are hard. 3) Whether the finger slips off a corner can flip between the two simulators, so end states diverge.</dd>
+  </dl>
+  <figure>
+    <div class="fig-title">Top view: MuJoCo (grey) vs ours, face-grid contacts (blue) and corner contacts (orange)</div>
+    <div class="panel">
+      <div class="seg" id="mj-pick" role="group" aria-label="Episode"></div>
+      <canvas class="sim" id="mj-sim" aria-label="Top view of pushed boxes"></canvas><div class="player" id="mj-player"></div>
+    </div>
+    <figcaption>Seen from above. The black dot is the finger. Faint trails show each box centre's path. Box A is the one the finger starts behind.</figcaption>
+  </figure>
+  <div class="row2">
+    <figure>
+      <div class="fig-title">Box A position error, mean of 6 episodes</div>
+      <div class="panel"><svg class="chart" id="mj-pos" role="img" aria-label="Position error over time"></svg></div>
+      <div class="legend" id="mj-pos-legend"></div>
+    </figure>
+    <figure>
+      <div class="fig-title">Box A turning error, mean of 6 episodes</div>
+      <div class="panel"><svg class="chart" id="mj-yaw" role="img" aria-label="Yaw error over time"></svg></div>
+      <div class="legend" id="mj-yaw-legend"></div>
+    </figure>
+  </div>
+</section>
+
+<div class="notes">
+  <div>
+    <h3>Your decision: what should the learned part learn?</h3>
+    <ol>
+      <li><b>μ and bounciness per contact.</b> Simplest. Probably can't fix turning.</li>
+      <li><b>Option 1 plus a learned softness per contact point</b> (recommended). This makes the weight spread over the base determined and learnable, so turning can match the truth. It is pure physics structure, like NEXUS's learned coefficients.</li>
+      <li><b>Option 2 plus a small learned correction force.</b> Most flexible, least physical.</li>
+    </ol>
+  </div>
+  <div>
+    <h3>Then</h3>
+    <ul>
+      <li>Train on about 1,000 MuJoCo episodes.</li>
+      <li>Compare against NEXUS (particles + friction) on the same episodes: position and turn error, squash, tilt, sinking.</li>
+      <li>If it wins, draft the message to the NEXUS authors for you to send.</li>
+    </ul>
+  </div>
+</div>
+<footer>Code: github.com/Spyder156/NEXUS-L (folders nexus_rigid/, friction_tests/). Data for this page: nexus_rigid/export_viz.py.</footer>
+</div>
+
+<div class="tip" id="tip" hidden></div>
