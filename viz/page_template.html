@@ -1,0 +1,776 @@
+<title>NEXUS Friction Probes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: one reading column of numbered experiments; each = plain-words card, then its pictures. */
+:root {
+  --bg: #f3f5f6; --surface: #fcfdfd; --ink: #12171c; --ink-2: #4a545e; --muted: #7d8892;
+  --hair: #dde2e6; --axis: #c2c9cf; --soft: #e9edf0;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a;           /* data series, fixed order (validated) */
+  --ball-b: #9aa5b0; --ball-b-edge: #6f7b86; --floor: #4a545e;
+  --force: #4a3aa7; --ref: #4a545e; --bad: #d03b3b; --good: #0ca30c;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1215; --surface: #171b1f; --ink: #eef2f4; --ink-2: #b6c0c8; --muted: #7d8892;
+  --hair: #262c31; --axis: #3a4148; --soft: #1f2428;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+  --ball-b: #5c6772; --ball-b-edge: #8692a0; --floor: #b6c0c8;
+  --force: #9085e9; --ref: #b6c0c8; --bad: #e66767; --good: #0ca30c; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0f1215; --surface: #171b1f; --ink: #eef2f4; --ink-2: #b6c0c8; --muted: #7d8892;
+  --hair: #262c31; --axis: #3a4148; --soft: #1f2428;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+  --ball-b: #5c6772; --ball-b-edge: #8692a0; --floor: #b6c0c8;
+  --force: #9085e9; --ref: #b6c0c8; --bad: #e66767; --good: #0ca30c; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--f-body); padding-inline: 16px; padding-block: 0 64px; }
+.wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px; }
+header.top { padding-block: 40px 0; display: flex; flex-direction: column; gap: 14px; }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { font: 600 clamp(30px, 5vw, 44px)/1.08 var(--f-display); margin: 0; text-wrap: balance; }
+h2 { font: 600 clamp(22px, 3.4vw, 28px)/1.15 var(--f-display); margin: 0; text-wrap: balance; }
+h3 { font: 600 17px/1.3 var(--f-body); margin: 0; }
+p { margin: 0; max-width: 68ch; }
+.lede { color: var(--ink-2); font-size: 17px; }
+code, .mono { font-family: var(--f-mono); font-size: .92em; }
+
+.primer { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.primer > div { background: var(--surface); border: 1px solid var(--hair); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.primer b { font: 600 14px/1.3 var(--f-body); }
+.primer span { color: var(--ink-2); font-size: 14.5px; line-height: 1.5; }
+
+.verdict { background: var(--surface); border: 1px solid var(--hair); border-radius: 10px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; }
+.verdict ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.verdict li { max-width: 72ch; }
+.tag { display: inline-block; font: 500 11px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 7px; border-radius: 4px; vertical-align: 2px; margin-right: 6px; }
+.tag.no { background: color-mix(in srgb, var(--bad) 15%, transparent); color: var(--bad); }
+.tag.yes { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+
+section.test { display: flex; flex-direction: column; gap: 18px; }
+.test-head { display: flex; gap: 14px; align-items: baseline; }
+.num { font: 600 15px/1 var(--f-mono); color: var(--muted); flex: none; min-width: 3.2em; }
+dl.plain { margin: 0; display: grid; grid-template-columns: 120px 1fr; gap: 10px 18px; background: var(--surface); border: 1px solid var(--hair); border-radius: 10px; padding: 18px 20px; }
+dl.plain dt { font: 500 12px/1.9 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+dl.plain dd { margin: 0; min-width: 0; }
+dl.plain dd.result { font-weight: 500; }
+@media (max-width: 560px) { dl.plain { grid-template-columns: 1fr; gap: 2px 0; } dl.plain dd { margin-bottom: 10px; } }
+
+figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+figcaption { color: var(--ink-2); font-size: 14.5px; line-height: 1.5; max-width: 72ch; }
+figcaption b { color: var(--ink); font-weight: 600; }
+.fig-title { font: 600 15px/1.3 var(--f-body); }
+.panel { background: var(--surface); border: 1px solid var(--hair); border-radius: 10px; padding: 14px; min-width: 0; }
+.row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+canvas.sim { width: 100%; display: block; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { font-family: var(--f-body); }
+
+.player { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 8px; }
+.player button { font: 500 13px/1 var(--f-body); color: var(--ink); background: var(--soft); border: 1px solid var(--hair); border-radius: 6px; padding: 7px 12px; cursor: pointer; min-width: 72px; }
+.player button:hover { border-color: var(--axis); }
+.player button:focus-visible, .player input:focus-visible, .slider input:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+.player input[type=range] { flex: 1 1 160px; min-width: 120px; accent-color: var(--s1); }
+.player .clock { font: 400 13px/1 var(--f-mono); color: var(--ink-2); font-variant-numeric: tabular-nums; min-width: 8.5em; }
+.slider { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); }
+.slider input { flex: 1 1 200px; accent-color: var(--s1); }
+.readout { font: 400 13px/1.5 var(--f-mono); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.key-line { width: 18px; height: 0; border-top: 2px solid currentColor; }
+.key-dash { width: 18px; height: 0; border-top: 2px dashed currentColor; }
+.key-dot { width: 10px; height: 10px; border-radius: 50%; }
+.key-ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; box-sizing: border-box; }
+
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 14px; min-width: 420px; width: 100%; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--hair); }
+th { font: 500 11.5px/1.3 var(--f-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+td.n { font-family: var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
+th.n { text-align: right; }
+
+.tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--axis); border-radius: 6px; padding: 8px 10px; font: 400 12.5px/1.45 var(--f-body); box-shadow: 0 4px 14px rgba(0,0,0,.12); z-index: 10; max-width: 260px; }
+.tip .v { font: 500 13px/1.3 var(--f-mono); }
+.tip .row { display: flex; align-items: center; gap: 7px; }
+.tip .k { width: 12px; border-top: 2px solid; }
+
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.notes > div { background: var(--surface); border: 1px solid var(--hair); border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.notes ol, .notes ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+footer { color: var(--muted); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+<header class="top">
+  <div class="eyebrow">NEXUS (NeurIPS 2026) · friction probe tests · 13 Dec 2026</div>
+  <h1>Can NEXUS model friction?</h1>
+  <p class="lede">Five small experiments with known answers, run on the authors' own released code: the NEXUS model and the simulator that produced its training data. Each test below says what question it asks, what I expected, how it was set up, and what happened.</p>
+</header>
+
+<div class="primer" aria-label="How to read the pictures">
+  <div><b>Objects are clouds of balls</b><span>NEXUS turns every object into ~128–256 small balls (radius 0.04) joined by springs. Two balls touch when their centres are closer than 0.08.</span></div>
+  <div><b>The floor is a grid of points</b><span>Each ball near the floor is linked to its 8 nearest floor points. Those links decide how the floor pushes back.</span></div>
+  <div><b>Two codes were tested</b><span><b>Simulator</b>: the program that made NEXUS's training data. <b>NEXUS</b>: the learned model, run with its released weights and with random weights as a stand-in for "whatever training learns".</span></div>
+  <div><b>μ = friction coefficient</b><span>How grippy two surfaces are. 0.3 is about wood on wood. Grey dashed lines and outlines show what real friction with μ = 0.3 would do.</span></div>
+</div>
+
+<div class="verdict">
+  <h2>Bottom line</h2>
+  <ul>
+    <li><span class="tag no">Floor</span>The floor can never push sideways in NEXUS or in its training data. The links are mostly sideways, but the formula only uses the ball's height above the floor. Objects slide forever and slide down any slope.</li>
+    <li><span class="tag yes">Object on object</span>Your angled-links idea is right here. Ball-on-ball contact is bumpy, so a block can get stuck in the dips. That looks a bit like friction, but its strength comes from how far apart the balls are, not from any friction setting.</li>
+    <li><span class="tag no">Real spacing</span>In the real data the balls are 0.14–0.21 apart, wider than a ball (0.08). At that spacing one object can fall straight through another.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ TEST 1 -->
+<section class="test" id="test1">
+  <div class="test-head"><span class="num">Test 1</span><h2>Does the floor ever push sideways?</h2></div>
+  <dl class="plain">
+    <dt>Your idea</dt><dd>The links between object and floor are mostly vertical, so there's too little sideways force for friction.</dd>
+    <dt>My idea</dt><dd>The sideways force is exactly zero, because each link only measures how far the ball has sunk below the floor.</dd>
+    <dt>Setup</dt><dd>64 balls of one object, each sunk a little into the floor and moving in a random direction. Gravity off, so the only forces come from the floor. I measured the sideways part of the floor's push on every ball, and the angle of every link. NEXUS model, released weights plus 5 random weight sets.</dd>
+    <dt>Result</dt><dd class="result">The links are mostly sideways (on average <span data-t1-mean></span> from vertical), and the sideways force was exactly 0 for every ball and every weight set.</dd>
+    <dt>Meaning</dt><dd>Adding links can't help. The formula throws away the sideways part of every link.</dd>
+  </dl>
+  <figure>
+    <div class="fig-title">One ball and its 8 floor links</div>
+    <div class="row2">
+      <div class="panel"><svg class="chart" id="t1-top" role="img" aria-label="Top view of one ball and its 8 floor links"></svg></div>
+      <div class="panel"><svg class="chart" id="t1-side" role="img" aria-label="Side view: each link pushes straight up"></svg></div>
+    </div>
+    <figcaption><b>Left, from above:</b> the ball's 8 floor links spread out in every direction. <b>Right, from the side:</b> every link measures the same thing, the ball's height above the floor, so every link gives the same straight-up push (purple arrows). Total: <span data-t1-total></span> up, 0 sideways.</figcaption>
+  </figure>
+  <div class="row2">
+    <figure>
+      <div class="fig-title">Angle of all <span data-t1-nlinks></span> links, measured from vertical</div>
+      <div class="panel"><svg class="chart" id="t1-hist" role="img" aria-label="Histogram of link angles"></svg></div>
+      <figcaption>0° = straight down, 90° = flat along the floor. Most links are close to flat.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Largest force on any ball</div>
+      <div class="panel tablewrap"><table id="t1-table"></table></div>
+      <figcaption>Last rows: if NEXUS's coefficient trick (<code>coef_detach</code>) is switched off, a tiny sideways force leaks in (0.1–0.3% of the push). It depends on position, not speed, so it isn't friction either. The released code keeps it on.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ TEST 2 -->
+<section class="test" id="test2">
+  <div class="test-head"><span class="num">Test 2</span><h2>Does contact between two objects push sideways?</h2></div>
+  <dl class="plain">
+    <dt>Background</dt><dd>Between two objects, contact is ball against ball, and the push acts along the line between the two ball centres.</dd>
+    <dt>My idea</dt><dd>Yes, there is a sideways push, because the surface is bumpy like an egg carton. But it is not friction: the bumps give the energy back.</dd>
+    <dt>Setup</dt><dd>A flat sheet of balls 0.06 apart, and one ball pressed 5 mm into it. I slid that ball across one gap at a fixed height and measured the push at each spot. NEXUS model, released weights.</dd>
+    <dt>Result</dt><dd class="result">The sideways push is real, up to 37% of the downward push, and it always points into the nearest dip. Over one full bump it adds up to zero (<span data-t2-work></span>).</dd>
+    <dt>Meaning</dt><dd>Bumps, not friction. Sliding uphill costs energy, and sliding down the other side pays it all back.</dd>
+  </dl>
+  <figure>
+    <div class="fig-title">Slide the ball across the sheet</div>
+    <div class="panel">
+      <svg class="chart" id="t2-scene" role="img" aria-label="A ball pressed into a sheet of balls, with its contact force"></svg>
+      <div class="slider"><label for="t2-pos">Position</label><input id="t2-pos" type="range" min="0" max="96" value="62"><span class="readout" id="t2-read"></span></div>
+    </div>
+    <figcaption>Grey lines link the ball to the sheet balls it touches. The purple arrow is the total push, drawn to scale. Between two sheet balls the push tilts toward the dip. Directly above a sheet ball, or exactly between two, it is straight up.</figcaption>
+  </figure>
+  <figure>
+    <div class="fig-title">Push on the ball along the way</div>
+    <div class="panel"><svg class="chart" id="t2-force" role="img" aria-label="Sideways and upward push versus position"></svg></div>
+    <div class="legend" id="t2-legend"></div>
+    <figcaption>The sideways push (blue) is positive on one side of each bump and negative on the other, by the same amount. Its total over one gap is zero. Where both lines hit zero, the ball has lost contact.</figcaption>
+  </figure>
+</section>
+
+<!-- ============================================================ TEST 2c -->
+<section class="test" id="test2c">
+  <div class="test-head"><span class="num">Test 2c</span><h2>How bumpy are their real objects?</h2></div>
+  <dl class="plain">
+    <dt>Question</dt><dd>How far apart are the balls in the real training objects? Test 2 used 0.06; if the gaps are wider, the sheet gets holes.</dd>
+    <dt>Setup</dt><dd>Put 128 points on a sphere and a cube of size 1, the same way their data builder picks points, then measured the typical distance to the nearest neighbour.</dd>
+    <dt>Result</dt><dd class="result">0.14–0.21 apart, while a ball only touches another ball within 0.08.</dd>
+    <dt>Meaning</dt><dd>In their data, holes bigger than a ball are the normal case.</dd>
+  </dl>
+  <div class="row2">
+    <figure>
+      <div class="fig-title">Resting height on a sheet, walking from one ball to the next diagonally</div>
+      <div class="panel"><svg class="chart" id="t2-prof" role="img" aria-label="Resting height across a sheet for three spacings"></svg></div>
+      <div class="legend" id="t2-prof-legend"></div>
+      <figcaption>How high a ball sits on the sheet at each spot. Spacing 0.06 is gently bumpy, 0.10 is deeply bumpy, and at 0.15 the line breaks: there is a <b>hole</b>, and a ball there drops straight through.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Typical gap between balls, 128 balls per object</div>
+      <div class="panel"><svg class="chart" id="t2c-bars" role="img" aria-label="Ball spacing for four shapes"></svg></div>
+      <figcaption>The left line is the 0.08 contact distance. Past the right line (0.113), the middle of each square of four balls is a hole. Every shape is past it.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ TEST 3 -->
+<section class="test" id="test3">
+  <div class="test-head"><span class="num">Test 3</span><h2>Does a block sliding on the floor ever slow down?</h2></div>
+  <dl class="plain">
+    <dt>My idea</dt><dd>Never, because nothing in the floor contact can push against the sliding.</dd>
+    <dt>Setup</dt><dd>A block of 48 balls on the floor, given a sideways speed of 1.0, run for 2 seconds in the simulator. In NEXUS, I added up all sideways forces on the block, for released and random weights.</dd>
+    <dt>Result</dt><dd class="result">The simulator's speed stayed at exactly 1.000000, and the block went 2.0 units. With real friction it would stop after 0.42. NEXUS's total sideways force was zero for every weight set (about 1e-16).</dd>
+    <dt>Meaning</dt><dd>Neither the training data nor NEXUS can ever stop a sliding object.</dd>
+  </dl>
+  <figure>
+    <div class="fig-title">Side view: the simulator's block (blue) vs the same push with real friction (grey outline)</div>
+    <div class="panel"><canvas class="sim" id="t3-sim" aria-label="Animation of a block sliding on the floor"></canvas><div class="player" id="t3-player"></div></div>
+  </figure>
+  <figure>
+    <div class="fig-title">Block speed over time</div>
+    <div class="panel"><svg class="chart" id="t3-speed" role="img" aria-label="Block speed versus time"></svg></div>
+    <div class="legend" id="t3-legend"></div>
+  </figure>
+</section>
+
+<!-- ============================================================ TEST 4 -->
+<section class="test" id="test4">
+  <div class="test-head"><span class="num">Test 4</span><h2>Does a block on a slope stick?</h2></div>
+  <dl class="plain">
+    <dt>My idea</dt><dd>It always slides, as if on ice.</dd>
+    <dt>Setup</dt><dd>I tilted gravity instead of the floor, which is physically the same as a slope. Slopes of 2°, 10° and 30°, block starting still. I measured how fast it speeds up down the slope, in the simulator and in NEXUS.</dd>
+    <dt>Result</dt><dd class="result">At every angle, in both codes, it sped up exactly as fast as on ice (g·sin θ). With μ = 0.3 it would stay put at 2° and 10°.</dd>
+    <dt>Meaning</dt><dd>No grip on any slope, however gentle.</dd>
+  </dl>
+  <div class="row2">
+    <figure>
+      <div class="fig-title">10° slope: simulator (blue) vs real friction (grey outline)</div>
+      <div class="panel"><canvas class="sim" id="t4-sim" aria-label="Animation of a block on a 10 degree slope"></canvas><div class="player" id="t4-player"></div></div>
+      <figcaption>With μ = 0.3 a 10° slope is too gentle to start sliding, so the grey block stays still. The simulator's block slides away.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">How fast it speeds up, by slope angle</div>
+      <div class="panel"><svg class="chart" id="t4-acc" role="img" aria-label="Acceleration versus slope angle"></svg></div>
+      <div class="legend" id="t4-legend"></div>
+      <figcaption>The dots sit exactly on the ice line. Real friction stays at zero until 16.7° (where the slope beats the grip), then rises.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ TEST 5 -->
+<section class="test" id="test5">
+  <div class="test-head"><span class="num">Test 5</span><h2>Does a block on another block get grip from the bumps?</h2></div>
+  <dl class="plain">
+    <dt>Setup</dt><dd>A long block B (blue-grey) lies on the floor, and a small block A (blue) sits on top. A's bottom balls rest in the dips between B's top balls. All runs use the simulator. Side views show one row of balls from each block.</dd>
+    <dt>Three runs</dt><dd>5a drops A on B at the real spacing (0.15). 5b pushes A sideways steadily. 5c kicks A once and watches it slow down.</dd>
+  </dl>
+
+  <h3>5a · Real spacing (0.15): does A even stay on top?</h3>
+  <dl class="plain">
+    <dt>My idea</dt><dd>A's balls sit over holes in B, so A falls in.</dd>
+    <dt>Result</dt><dd class="result">A fell straight through B without ever touching it and landed on the floor. The closest any two balls got was <span data-t5a-min></span>, never under 0.08.</dd>
+  </dl>
+  <div class="row2">
+    <figure>
+      <div class="fig-title">From above, at the start</div>
+      <div class="panel"><svg class="chart" id="t5a-top" role="img" aria-label="Top view: A's balls sit over holes in B"></svg></div>
+      <figcaption>Each disc is a ball's reach (radius 0.04). Discs that don't overlap don't touch. A's balls (blue) sit in the middle of each square of B's balls, with clear space all around.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">From the side, released</div>
+      <div class="panel"><canvas class="sim" id="t5a-sim" aria-label="Animation: block A falls through block B"></canvas><div class="player" id="t5a-player"></div></div>
+      <figcaption>A and B's rows are 0.075 apart in depth, so they look like they overlap from the side. They never actually touch.</figcaption>
+    </figure>
+  </div>
+
+  <h3>5b · Steady push on A (spacing 0.06 and 0.10)</h3>
+  <dl class="plain">
+    <dt>My idea</dt><dd>A stays stuck in the dips until the push is strong enough to lift it over a bump.</dd>
+    <dt>Setup</dt><dd>After the blocks settle, every ball of A is pushed sideways for 1.5 s with a force equal to 5%, 10%, 20%, 40% or 80% of its weight. I measured how far A slips along B.</dd>
+    <dt>Result</dt><dd class="result">At spacing 0.06, A held up to 40% and slid at 80%. At 0.10 (deeper dips) A held even at 80%.</dd>
+    <dt>Meaning</dt><dd>It acts like grip, but how strong it is depends on ball spacing, not on any friction setting.</dd>
+  </dl>
+  <div class="row2">
+    <figure>
+      <div class="fig-title">How far A slipped along B</div>
+      <div class="panel"><svg class="chart" id="t5b-chart" role="img" aria-label="Slip versus push strength"></svg></div>
+      <div class="legend" id="t5b-legend"></div>
+      <figcaption>Log scale. Under 0.003 is just the blocks flexing, so A is stuck. The dashed line is one ball gap. At 80% and spacing 0.06, A slid off the end of B, so the point shows the slip up to that moment.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Spacing 0.06: 40% push (top) vs 80% push (bottom)</div>
+      <div class="panel"><canvas class="sim" id="t5b-sim" aria-label="Animation: pushed block stays put at 40 percent, slides at 80 percent"></canvas><div class="player" id="t5b-player"></div></div>
+      <figcaption>The view follows block A. Purple arrows mark the push. At 40%, A stays in its dips and B moves with it, since the floor has no friction. At 80%, A climbs out of the dips, slides along B and runs off its end.</figcaption>
+    </figure>
+  </div>
+
+  <h3>5c · One kick to A (spacing 0.06)</h3>
+  <dl class="plain">
+    <dt>Question</dt><dd>Does A slow down the way real friction would? With real friction, speed drops in a straight line to zero, and a gentler kick stops sooner.</dd>
+    <dt>Result</dt><dd class="result">A slow kick (0.25) got caught in a dip within about a second and rattled back and forth. A fast kick (1.0) was still moving at 18% of its speed after 1.5 s.</dd>
+    <dt>Meaning</dt><dd>The block hops over bumps and gets trapped. That is not how real friction behaves.</dd>
+  </dl>
+  <div class="row2">
+    <figure>
+      <div class="fig-title">Speed of A relative to B, as a share of the kick</div>
+      <div class="panel"><svg class="chart" id="t5c-chart" role="img" aria-label="Slip speed after a kick, three kick speeds"></svg></div>
+      <div class="legend" id="t5c-legend"></div>
+      <figcaption>Below zero means A is rocking back in its dip. Grey dashed lines show real friction (μ = 0.3) for each kick: straight lines that reach zero sooner for gentler kicks.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Kick 0.25 (top) vs kick 1.0 (bottom), view follows A</div>
+      <div class="panel"><canvas class="sim" id="t5c-sim" aria-label="Animation: slow kick gets trapped, fast kick keeps going"></canvas><div class="player" id="t5c-player"></div></div>
+    </figure>
+  </div>
+</section>
+
+<div class="notes">
+  <div>
+    <h3>Mistakes I made along the way (fixed)</h3>
+    <ol>
+      <li>Test 5, first run: I placed A's balls on top of B's balls instead of in the dips. They started overlapping and blew apart (A flew to a height of 2.7). The placement is now checked automatically.</li>
+      <li>Test 5, second run: block B was too short. A slid off onto the floor, so later speeds were wrong. B is now 40 balls long.</li>
+      <li>Test 5b: my "is A still on B" check only looked at height. At an 80% push A flew off the end of B and was still in the air, so the check missed it. It now also checks that A is over B, and 5b reports slip only up to that moment.</li>
+    </ol>
+  </div>
+  <div>
+    <h3>Not checked</h3>
+    <ul>
+      <li>Trained weights: no checkpoint is released, so random weights stand in for them. Tests 1, 3 and 4 hold for any weights by construction.</li>
+      <li>NEXUS's acceleration cap (<code>acc_clip = 100</code> during training) can break momentum during hard hits. Forces here are measured before the cap.</li>
+      <li>Perfect grids are an extreme case. Real objects have irregular ball positions, so holes like 5a's would be partial.</li>
+      <li>At spacing 0.10 I didn't push harder than 80% of the weight, so where it starts sliding there is unknown.</li>
+    </ul>
+  </div>
+</div>
+<footer>Scripts: <span class="mono">probe_tests/t1…t5*.py</span>, data export: <span class="mono">probe_tests/export_viz_data.py</span>. Code under test: github.com/StephenYing/NEXUS (commit 26f49b7).</footer>
+</div>
+
+<div class="tip" id="tip" hidden></div>
+
+<script>
+const D = /*__DATA__*/null;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const NS = "http://www.w3.org/2000/svg";
+const fmt = (v, d = 2) => (Math.abs(v) < 1e-12 ? 0 : v).toFixed(d);
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", Object.assign({ x, y, fill: "var(--ink-2)", "font-size": 12 }, attrs), parent); t.textContent = s; return t; }
+function lin(d0, d1, r0, r1) { const f = v => r0 + (v - d0) / (d1 - d0) * (r1 - r0); f.inv = p => d0 + (p - r0) / (r1 - r0) * (d1 - d0); return f; }
+function setText(sel, s) { document.querySelectorAll(sel).forEach(n => n.textContent = s); }
+const tip = document.getElementById("tip");
+function showTip(evt, rows, head) {
+  tip.replaceChildren();
+  if (head) { const h = document.createElement("div"); h.style.color = "var(--muted)"; h.style.marginBottom = "4px"; h.textContent = head; tip.appendChild(h); }
+  for (const r of rows) {
+    const d = document.createElement("div"); d.className = "row";
+    if (r.color) { const k = document.createElement("span"); k.className = "k"; k.style.borderColor = r.color; if (r.dash) k.style.borderTopStyle = "dashed"; d.appendChild(k); }
+    const v = document.createElement("span"); v.className = "v"; v.textContent = r.value; d.appendChild(v);
+    const l = document.createElement("span"); l.textContent = r.label; l.style.color = "var(--ink-2)"; d.appendChild(l);
+    tip.appendChild(d);
+  }
+  tip.hidden = false;
+  const x = Math.min(evt.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  const y = Math.min(evt.clientY + 14, window.innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.hidden = true; }
+function legend(id, items) {
+  const box = document.getElementById(id); box.replaceChildren();
+  for (const it of items) {
+    const s = document.createElement("span"); const k = document.createElement("i");
+    k.className = it.kind === "dash" ? "key-dash" : it.kind === "dot" ? "key-dot" : it.kind === "ring" ? "key-ring" : "key-line";
+    k.style.color = it.color; if (it.kind === "dot") k.style.background = it.color;
+    s.appendChild(k); s.appendChild(document.createTextNode(it.label)); box.appendChild(s);
+  }
+}
+
+/* ------------------------------------------------------------------ generic line chart */
+function lineChart(svg, o) {
+  const W = o.w || 640, H = o.h || 300, m = Object.assign({ l: 58, r: 18, t: 14, b: 44 }, o.margin || {});
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.replaceChildren();
+  const logY = !!o.logY;
+  const ty = logY ? v => Math.log10(v) : v => v;
+  const X = lin(o.x[0], o.x[1], m.l, W - m.r), Y = lin(ty(o.y[0]), ty(o.y[1]), H - m.b, m.t);
+  const Yv = v => Y(ty(v));
+  const g = el("g", {}, svg);
+  for (const v of o.yTicks) { el("line", { x1: m.l, x2: W - m.r, y1: Yv(v), y2: Yv(v), stroke: "var(--hair)", "stroke-width": 1 }, g); txt(g, m.l - 8, Yv(v) + 4, o.yFmt ? o.yFmt(v) : v, { "text-anchor": "end", fill: "var(--muted)", "font-size": 11.5, style: "font-variant-numeric: tabular-nums" }); }
+  for (const v of o.xTicks) { el("line", { x1: X(v), x2: X(v), y1: H - m.b, y2: H - m.b + 4, stroke: "var(--axis)" }, g); txt(g, X(v), H - m.b + 18, o.xFmt ? o.xFmt(v) : v, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11.5 }); }
+  el("line", { x1: m.l, x2: W - m.r, y1: Yv(o.base ?? o.y[0]), y2: Yv(o.base ?? o.y[0]), stroke: "var(--axis)" }, g);
+  txt(g, (m.l + W - m.r) / 2, H - 6, o.xLabel, { "text-anchor": "middle", fill: "var(--ink-2)", "font-size": 12.5 });
+  const yl = txt(g, 0, 0, o.yLabel, { "text-anchor": "middle", fill: "var(--ink-2)", "font-size": 12.5 });
+  yl.setAttribute("transform", `translate(14 ${(m.t + H - m.b) / 2}) rotate(-90)`);
+  if (o.before) o.before(g, X, Yv, W, H, m);
+  for (const s of o.series) {
+    if (s.kind === "dots" || s.kind === "rings") {
+      s.xs.forEach((xv, i) => { const yv = s.ys[i]; if (yv == null) return;
+        el("circle", { cx: X(xv), cy: Yv(yv), r: s.r || 5.5, fill: s.kind === "dots" ? s.color : "var(--surface)", stroke: s.kind === "dots" ? "var(--surface)" : s.color, "stroke-width": s.kind === "dots" ? 2 : 2.5 }, g); });
+      continue;
+    }
+    let d = "", pen = false;
+    s.xs.forEach((xv, i) => { const yv = s.ys[i]; if (yv == null || (logY && yv <= 0)) { pen = false; return; } d += (pen ? "L" : "M") + X(xv).toFixed(1) + " " + Yv(Math.max(yv, o.y[0])).toFixed(1); pen = true; });
+    el("path", { d, fill: "none", stroke: s.color, "stroke-width": s.w || 2, "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": s.dash ? "6 5" : "none", opacity: s.opacity || 1 }, g);
+  }
+  if (o.after) o.after(g, X, Yv, W, H, m);
+  if (o.hover) {
+    const cross = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" }, g);
+    const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent", tabindex: 0 }, g);
+    const move = evt => {
+      const pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      const xv = Math.max(o.x[0], Math.min(o.x[1], X.inv(p.x)));
+      const r = o.hover(xv); if (!r) return;
+      cross.setAttribute("x1", X(r.x)); cross.setAttribute("x2", X(r.x)); cross.setAttribute("visibility", "visible");
+      showTip(evt, r.rows, r.head);
+    };
+    hit.addEventListener("pointermove", move); hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  }
+  return { X, Y: Yv };
+}
+
+/* ------------------------------------------------------------------ animation player */
+function makePlayer(canvasId, playerId, o) {
+  const cv = document.getElementById(canvasId), ctx = cv.getContext("2d");
+  const host = document.getElementById(playerId);
+  const btn = document.createElement("button"); btn.type = "button"; btn.id = playerId + "-btn";
+  const rng = document.createElement("input"); rng.type = "range"; rng.min = 0; rng.max = o.n - 1; rng.value = 0; rng.id = playerId + "-scrub"; rng.setAttribute("aria-label", "Time");
+  const clock = document.createElement("span"); clock.className = "clock";
+  host.append(btn, rng, clock);
+  let f = 0, playing = false, last = 0, acc = 0, seen = false;
+  const fps = 24 * (o.speed || 1);
+  function size() {
+    const w = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1;
+    const h = Math.round(w * o.aspect);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+  }
+  function draw() {
+    const w = cv.clientWidth || 600, h = Math.round(w * o.aspect);
+    ctx.clearRect(0, 0, w, h);
+    o.draw(ctx, f, w, h);
+    rng.value = f; clock.textContent = `t = ${(f / 24).toFixed(2)} s`;
+    btn.textContent = playing ? "Pause" : (f >= o.n - 1 ? "Replay" : "Play");
+  }
+  function tick(ts) {
+    if (!playing) return;
+    if (!last) last = ts; acc += (ts - last) / 1000 * fps; last = ts;
+    while (acc >= 1) { acc -= 1; f++; if (f >= o.n) { f = o.n - 1; playing = false; draw(); setTimeout(() => { if (!playing && seen && !reduceMotion && o.loop !== false) { f = 0; play(); } }, 1200); return; } }
+    draw(); requestAnimationFrame(tick);
+  }
+  function play() { if (f >= o.n - 1) f = 0; playing = true; last = 0; acc = 0; requestAnimationFrame(tick); draw(); }
+  btn.addEventListener("click", () => { if (playing) { playing = false; draw(); } else play(); });
+  rng.addEventListener("input", () => { playing = false; f = +rng.value; draw(); });
+  new ResizeObserver(size).observe(cv);
+  if ("IntersectionObserver" in window) new IntersectionObserver(es => es.forEach(e => {
+    seen = e.isIntersecting; if (seen && !playing && !reduceMotion && f === 0) play(); if (!seen) playing = false;
+  }), { threshold: 0.4 }).observe(cv);
+  size();
+}
+/* world -> canvas mapping with optional rotation (radians, counter-clockwise on screen) */
+function view(w, h, box, rot = 0) {
+  const sx = w / (box[1] - box[0]), sy = h / (box[3] - box[2]), s = Math.min(sx, sy);
+  const ox = (w - (box[1] - box[0]) * s) / 2, oy = (h - (box[3] - box[2]) * s) / 2;
+  const c = Math.cos(rot), sn = Math.sin(rot), cx = (box[0] + box[1]) / 2, cy = (box[2] + box[3]) / 2;
+  const P = (x, y) => { const dx = x - cx, dy = y - cy; const rx = cx + dx * c - dy * sn, ry = cy + dx * sn + dy * c; return [ox + (rx - box[0]) * s, h - oy - (ry - box[2]) * s]; };
+  P.s = s; return P;
+}
+function balls(ctx, P, pts, fill, edge, r) {
+  for (const [x, y] of pts) { const [u, v] = P(x, y); ctx.beginPath(); ctx.arc(u, v, Math.max(1.5, r * P.s), 0, 7); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = edge; ctx.stroke(); }
+}
+function ghost(ctx, P, pts, dx, r) {
+  ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5; ctx.strokeStyle = css("--ref");
+  for (const [x, y] of pts) { const [u, v] = P(x + dx, y); ctx.beginPath(); ctx.arc(u, v, Math.max(1.5, r * P.s), 0, 7); ctx.stroke(); }
+  ctx.setLineDash([]);
+}
+function floorLine(ctx, P, x0, x1, y = 0) {
+  const [a, b] = P(x0, y), [c, d] = P(x1, y);
+  ctx.strokeStyle = css("--floor"); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke();
+  ctx.strokeStyle = css("--hair"); ctx.lineWidth = 1;
+  const n = 40; for (let i = 0; i <= n; i++) { const xx = x0 + (x1 - x0) * i / n; const [u, v] = P(xx, y), [u2, v2] = P(xx - 0.03, y - 0.03); ctx.beginPath(); ctx.moveTo(u, v); ctx.lineTo(u2, v2); ctx.stroke(); }
+}
+function arrow(ctx, P, x, y, dx, dy, color, lw = 2.5) {
+  const [a, b] = P(x, y), [c, d] = P(x + dx, y + dy);
+  const ang = Math.atan2(d - b, c - a), L = Math.hypot(c - a, d - b); if (L < 2) return;
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = lw;
+  ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c - 7 * Math.cos(ang), d - 7 * Math.sin(ang)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(c, d); ctx.lineTo(c - 10 * Math.cos(ang - 0.4), d - 10 * Math.sin(ang - 0.4)); ctx.lineTo(c - 10 * Math.cos(ang + 0.4), d - 10 * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fill();
+}
+function label(ctx, P, x, y, s, align = "left", color) { const [u, v] = P(x, y); ctx.font = "500 12.5px " + css("--f-body"); ctx.fillStyle = color || css("--ink-2"); ctx.textAlign = align; ctx.fillText(s, u, v); }
+
+const R = D.r_p;
+
+/* ================================================================== TEST 1 */
+(function () {
+  const t = D.t1;
+  setText("[data-t1-mean]", Math.round(t.angle_mean) + "°");
+  setText("[data-t1-nlinks]", t.n_links);
+  setText("[data-t1-total]", Math.round(t.total_up).toLocaleString() + " (8 × " + Math.round(t.per_link_up).toLocaleString() + ")");
+  const [bx, by, bz] = t.ball;
+  // top view
+  const top = document.getElementById("t1-top"); const W = 320, H = 260; top.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const span = 0.16, S = lin(-span, span, 20, W - 20), Sz = lin(-span * H / W, span * H / W, 20, H - 20);
+  const g = el("g", {}, top);
+  t.links.forEach((p, i) => {
+    el("line", { x1: S(0), y1: Sz(0), x2: S(p[0] - bx), y2: Sz(p[2] - bz), stroke: "var(--axis)", "stroke-width": 1.5 }, g);
+    el("circle", { cx: S(p[0] - bx), cy: Sz(p[2] - bz), r: 4, fill: "var(--floor)" }, g);
+  });
+  el("circle", { cx: S(0), cy: Sz(0), r: R / (2 * span) * (W - 40), fill: "color-mix(in srgb, var(--s1) 30%, transparent)", stroke: "var(--s1)", "stroke-width": 2 }, g);
+  txt(g, 20, 16, "seen from above", { fill: "var(--muted)", "font-size": 12 });
+  txt(g, W - 20, H - 8, "dots = floor points", { "text-anchor": "end", fill: "var(--muted)", "font-size": 12 });
+  // side view
+  const side = document.getElementById("t1-side"); side.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const gs = el("g", {}, side);
+  const X = lin(-span, span, 20, W - 20), Yy = lin(-0.035, 0.11, H - 24, 20);
+  el("rect", { x: 20, y: Yy(0), width: W - 40, height: Yy(-0.035) - Yy(0), fill: "var(--soft)" }, gs);
+  el("line", { x1: 20, x2: W - 20, y1: Yy(0), y2: Yy(0), stroke: "var(--floor)", "stroke-width": 2 }, gs);
+  t.links.forEach(p => {
+    const fx = X(p[0] - bx), mx = (X(0) + fx) / 2, my = (Yy(by) + Yy(0)) / 2;
+    el("line", { x1: X(0), y1: Yy(by), x2: fx, y2: Yy(0), stroke: "var(--axis)", "stroke-width": 1.5 }, gs);
+    el("circle", { cx: fx, cy: Yy(0), r: 3.5, fill: "var(--floor)" }, gs);
+    const L = 34; el("line", { x1: mx, y1: my, x2: mx, y2: my - L + 7, stroke: "var(--force)", "stroke-width": 2 }, gs);
+    el("path", { d: `M${mx} ${my - L} l-4.5 8 h9 z`, fill: "var(--force)" }, gs);
+  });
+  const rr = (Yy(0) - Yy(R));
+  el("circle", { cx: X(0), cy: Yy(by), r: rr, fill: "color-mix(in srgb, var(--s1) 30%, transparent)", stroke: "var(--s1)", "stroke-width": 2 }, gs);
+  txt(gs, 20, 16, "seen from the side", { fill: "var(--muted)", "font-size": 12 });
+  txt(gs, W - 20, H - 8, "floor", { "text-anchor": "end", fill: "var(--muted)", "font-size": 12 });
+  // histogram
+  const hs = document.getElementById("t1-hist"); const HW = 360, HH = 230; hs.setAttribute("viewBox", `0 0 ${HW} ${HH}`);
+  const gh = el("g", {}, hs), mx = Math.max(...t.angle_hist);
+  const hx = lin(0, 90, 44, HW - 10), hy = lin(0, Math.ceil(mx / 50) * 50, HH - 36, 12);
+  for (let v = 0; v <= Math.ceil(mx / 50) * 50; v += 50) { el("line", { x1: 44, x2: HW - 10, y1: hy(v), y2: hy(v), stroke: "var(--hair)" }, gh); txt(gh, 38, hy(v) + 4, v, { "text-anchor": "end", fill: "var(--muted)", "font-size": 11 }); }
+  t.angle_hist.forEach((c, i) => {
+    const x0 = hx(i * 10) + 1, w = Math.min(24, hx(10) - hx(0) - 2), xm = (hx(i * 10) + hx(i * 10 + 10)) / 2;
+    const b = el("path", { d: `M${xm - w / 2} ${hy(0)} V${hy(c) + 4} q0 -4 4 -4 h${w - 8} q4 0 4 4 V${hy(0)} z`, fill: "var(--s1)", tabindex: 0 }, gh);
+    const hit = el("rect", { x: x0 - 1, y: 12, width: hx(10) - hx(0), height: hy(0) - 12, fill: "transparent" }, gh);
+    hit.addEventListener("pointermove", e => showTip(e, [{ value: c + " links", label: "" }], `${i * 10}–${i * 10 + 10}° from vertical`));
+    hit.addEventListener("pointerleave", hideTip);
+  });
+  el("line", { x1: 44, x2: HW - 10, y1: hy(0), y2: hy(0), stroke: "var(--axis)" }, gh);
+  [0, 30, 60, 90].forEach(v => txt(gh, hx(v), HH - 18, v + "°", { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11.5 }));
+  txt(gh, (44 + HW - 10) / 2, HH - 2, "angle from vertical", { "text-anchor": "middle", fill: "var(--ink-2)", "font-size": 12 });
+  // table
+  const tb = document.getElementById("t1-table");
+  const head = document.createElement("tr"); ["Weights", "Sideways", "Upward"].forEach((h, i) => { const th = document.createElement("th"); th.textContent = h; if (i) th.className = "n"; head.appendChild(th); });
+  tb.appendChild(head);
+  for (const r of t.weights) {
+    const tr = document.createElement("tr");
+    const c1 = document.createElement("td"); c1.textContent = r.weights + (r.detach ? "" : " · trick off");
+    const c2 = document.createElement("td"); c2.className = "n"; c2.textContent = r.max_side === 0 ? "0" : r.max_side.toFixed(1);
+    const c3 = document.createElement("td"); c3.className = "n"; c3.textContent = Math.round(r.max_up).toLocaleString();
+    if (!r.detach) tr.style.color = "var(--muted)";
+    tr.append(c1, c2, c3); tb.appendChild(tr);
+  }
+})();
+
+/* ================================================================== TEST 2 */
+(function () {
+  const t = D.t2, s = t.s, h = t.h;
+  setText("[data-t2-work]", "net work " + (Math.abs(t.work_one_period) < 1e-9 ? "0" : t.work_one_period.toExponential(1)));
+  const svg = document.getElementById("t2-scene"); const W = 640, H = 300; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.style.overflow = "hidden";
+  const X = lin(-0.11, 0.17, 0, W), sc = W / 0.28, Y = v => H - 30 - v * sc;   // world units -> px, same scale both axes
+  const g = el("g", {}, svg), dyn = el("g", {}, svg);
+  t.sheet_x.forEach(x => el("circle", { cx: X(x), cy: Y(0), r: R * sc, fill: "var(--ball-b)", stroke: "var(--ball-b-edge)", "stroke-width": 1.2 }, g));
+  txt(g, 12, 20, "side view · grey: sheet balls 0.06 apart · blue: the sliding ball", { fill: "var(--muted)", "font-size": 12.5 });
+  const fScale = 0.0012;
+  function drawAt(i) {
+    dyn.replaceChildren();
+    const px = t.px[i], fx = t.fx[i], fy = t.fy[i];
+    t.sheet_x.forEach(x => { if (Math.hypot(px - x, h) < 2 * R) el("line", { x1: X(px), y1: Y(h), x2: X(x), y2: Y(0), stroke: "var(--axis)", "stroke-width": 2 }, dyn); });
+    el("circle", { cx: X(px), cy: Y(h), r: R * sc, fill: "color-mix(in srgb, var(--s1) 30%, transparent)", stroke: "var(--s1)", "stroke-width": 2 }, dyn);
+    const L = Math.hypot(fx, fy) * fScale * sc;
+    if (L > 3) {
+      const ex = X(px) + fx * fScale * sc, ey = Y(h) - fy * fScale * sc, a = Math.atan2(ey - Y(h), ex - X(px));
+      el("line", { x1: X(px), y1: Y(h), x2: ex - 7 * Math.cos(a), y2: ey - 7 * Math.sin(a), stroke: "var(--force)", "stroke-width": 3 }, dyn);
+      el("path", { d: `M${ex} ${ey} L${ex - 11 * Math.cos(a - 0.4)} ${ey - 11 * Math.sin(a - 0.4)} L${ex - 11 * Math.cos(a + 0.4)} ${ey - 11 * Math.sin(a + 0.4)} z`, fill: "var(--force)" }, dyn);
+    }
+    document.getElementById("t2-read").textContent = `x = ${px.toFixed(3)}   sideways ${fmt(fx, 1).padStart(6)}   up ${fmt(fy, 1).padStart(5)}` + (fy > 1e-9 ? `   ratio ${fmt(fx / fy, 2)}` : "   (no contact)");
+    marker && marker(px, fx, fy);
+  }
+  let marker = null;
+  const fc = document.getElementById("t2-force");
+  const ch = lineChart(fc, {
+    x: [t.px[0], t.px[t.px.length - 1]], y: [-15, 80], yTicks: [0, 20, 40, 60, 80], xTicks: [-0.03, 0, 0.03, 0.06, 0.09],
+    xFmt: v => v.toFixed(2), xLabel: "ball position along the sheet (sheet balls at 0, 0.06)", yLabel: "push on the ball", base: 0,
+    series: [{ xs: t.px, ys: t.fy, color: "var(--s2)" }, { xs: t.px, ys: t.fx, color: "var(--s1)" }],
+    before: (g, X2, Y2) => { [0, 0.06].forEach(v => el("line", { x1: X2(v), x2: X2(v), y1: Y2(-15), y2: Y2(80), stroke: "var(--hair)", "stroke-dasharray": "3 4" }, g)); },
+    hover: xv => { let i = 0; t.px.forEach((p, j) => { if (Math.abs(p - xv) < Math.abs(t.px[i] - xv)) i = j; });
+      return { x: t.px[i], head: `x = ${t.px[i].toFixed(3)}`, rows: [{ color: css("--s1"), value: fmt(t.fx[i], 1), label: "sideways" }, { color: css("--s2"), value: fmt(t.fy[i], 1), label: "up" }] }; },
+  });
+  const mk = el("g", {}, fc);
+  marker = (px) => { mk.replaceChildren(); el("line", { x1: ch.X(px), x2: ch.X(px), y1: ch.Y(-15), y2: ch.Y(80), stroke: "var(--force)", "stroke-width": 1.5 }, mk); };
+  legend("t2-legend", [{ color: css("--s1"), label: "sideways push" }, { color: css("--s2"), label: "upward push" }]);
+  const sl = document.getElementById("t2-pos"); sl.max = t.px.length - 1;
+  sl.addEventListener("input", () => drawAt(+sl.value)); drawAt(+sl.value);
+
+  // surface profiles
+  const pf = document.getElementById("t2-prof"), keys = ["0.06", "0.10", "0.15"], cols = ["--s1", "--s2", "--s3"];
+  const tt = D.t2.profile_t;
+  lineChart(pf, {
+    w: 420, h: 300, margin: { l: 52 }, x: [0, 1], y: [0, 0.09], yTicks: [0, 0.02, 0.04, 0.06, 0.08], yFmt: v => v.toFixed(2), xTicks: [0, 0.5, 1],
+    xFmt: v => v === 0 ? "on a ball" : v === 1 ? "next ball" : "square centre", xLabel: "diagonal walk across a square of 4 balls",
+    yLabel: "resting height", base: 0,
+    series: keys.map((k, i) => ({ xs: tt, ys: D.t2.profiles[k].diag, color: css(cols[i]) })),
+    after: (g, X2, Y2) => {
+      const ys = D.t2.profiles["0.15"].diag; let a = null, b = null; ys.forEach((v, i) => { if (v == null) { if (a == null) a = tt[i]; b = tt[i]; } });
+      if (a != null) { el("rect", { x: X2(a), y: Y2(0.09), width: X2(b) - X2(a), height: Y2(0) - Y2(0.09), fill: "color-mix(in srgb, var(--s3) 12%, transparent)" }, g);
+        txt(g, X2((a + b) / 2), Y2(0.012), "hole", { "text-anchor": "middle", fill: "var(--ink)", "font-size": 12.5, "font-weight": 600 }); }
+    },
+    hover: xv => { const i = Math.round(xv * (tt.length - 1)); return { x: tt[i], head: `${Math.round(tt[i] * 100)}% of the way`, rows: keys.map((k, j) => ({ color: css(cols[j]), value: D.t2.profiles[k].diag[i] == null ? "hole" : D.t2.profiles[k].diag[i].toFixed(3), label: "spacing " + k })) }; },
+  });
+  legend("t2-prof-legend", keys.map((k, i) => ({ color: css(cols[i]), label: "balls " + k + " apart" })));
+
+  // 2c bars
+  const bs = document.getElementById("t2c-bars"); const BW = 380, BH = 230; bs.setAttribute("viewBox", `0 0 ${BW} ${BH}`);
+  const gb = el("g", {}, bs), xs = lin(0, 0.25, 110, BW - 16);
+  [0, 0.05, 0.10, 0.15, 0.20, 0.25].forEach(v => { el("line", { x1: xs(v), x2: xs(v), y1: 10, y2: BH - 34, stroke: "var(--hair)" }, gb); txt(gb, xs(v), BH - 18, v.toFixed(2), { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11.5 }); });
+  txt(gb, (110 + BW - 16) / 2, BH - 2, "typical distance to nearest ball", { "text-anchor": "middle", fill: "var(--ink-2)", "font-size": 12 });
+  D.t2c.forEach((r, i) => {
+    const y = 22 + i * 44;
+    txt(gb, 102, y + 16, r.shape, { "text-anchor": "end", fill: "var(--ink-2)", "font-size": 12.5 });
+    el("path", { d: `M${xs(0)} ${y + 2} H${xs(r.spacing) - 4} q4 0 4 4 v12 q0 4 -4 4 H${xs(0)} z`, fill: "var(--s1)" }, gb);
+    txt(gb, xs(r.spacing) + 6, y + 16, r.spacing.toFixed(3), { fill: "var(--ink)", "font-size": 12, "font-family": "var(--f-mono)" });
+  });
+  [[0.08, "touch"], [0.113, "holes"]].forEach(([v, s2]) => { el("line", { x1: xs(v), x2: xs(v), y1: 6, y2: BH - 34, stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }, gb); txt(gb, xs(v) + (s2 === "touch" ? -4 : 4), 8, s2 === "touch" ? "0.08 touch" : "0.113 holes", { "text-anchor": s2 === "touch" ? "end" : "start", fill: "var(--ink-2)", "font-size": 11.5 }); });
+})();
+
+/* ================================================================== TEST 3 */
+(function () {
+  const t = D.t3, mu = t.mu_ref, g = D.g, v0 = t.v0, tStop = v0 / (mu * g), dStop = v0 * v0 / (2 * mu * g);
+  const shift = tt => tt < tStop ? v0 * tt - 0.5 * mu * g * tt * tt : dStop;
+  const f0 = t.frames[0];
+  makePlayer("t3-sim", "t3-player", {
+    n: t.frames.length, aspect: 0.26,
+    draw: (ctx, f, w, h) => {
+      const P = view(w, h, [-0.3, 2.35, -0.08, 0.42]);
+      floorLine(ctx, P, -0.3, 2.35);
+      for (let x = 0; x <= 2.0001; x += 0.5) { label(ctx, P, x, -0.065, x.toFixed(1), "center", css("--muted")); }
+      ghost(ctx, P, f0, shift(f / 24), R);
+      balls(ctx, P, t.frames[f], css("--s1"), css("--surface"), R);
+      const [ux, uy] = [Math.max(...t.frames[f].map(p => p[0])), 0.36];
+      label(ctx, P, ux, uy, `speed ${(t.vx[Math.min(f, t.vx.length - 1)]).toFixed(3)}`, "right", css("--ink"));
+      if (f / 24 >= tStop) label(ctx, P, f0[0][0] + dStop, 0.36, "real friction: stopped at 0.42", "left", css("--ink-2"));
+    },
+  });
+  const ts = t.vx.map((_, i) => (i + 0.5) / 24);
+  const ref = ts.map(tt => Math.max(0, v0 - mu * g * tt));
+  lineChart(document.getElementById("t3-speed"), {
+    h: 250, x: [0, 2], y: [0, 1.2], yTicks: [0, 0.4, 0.8, 1.2], yFmt: v => v.toFixed(1), xTicks: [0, 0.5, 1, 1.5, 2], xFmt: v => v + " s",
+    xLabel: "time", yLabel: "speed", base: 0,
+    series: [{ xs: ts, ys: ref, color: css("--ref"), dash: true }, { xs: ts, ys: t.vx, color: css("--s1") }],
+    hover: xv => { const i = Math.max(0, Math.min(ts.length - 1, Math.round(xv * 24 - 0.5))); return { x: ts[i], head: `t = ${ts[i].toFixed(2)} s`, rows: [{ color: css("--s1"), value: t.vx[i].toFixed(6), label: "simulator" }, { color: css("--ref"), dash: true, value: ref[i].toFixed(3), label: "real friction" }] }; },
+  });
+  legend("t3-legend", [{ color: css("--s1"), label: "simulator (= NEXUS training data)" }, { color: css("--ref"), kind: "dash", label: "real friction, μ = 0.3" }]);
+})();
+
+/* ================================================================== TEST 4 */
+(function () {
+  const t = D.t4, g = D.g, th = 10 * Math.PI / 180, f0 = t.frames_10deg[0];
+  makePlayer("t4-sim", "t4-player", {
+    n: t.frames_10deg.length, aspect: 0.55,
+    draw: (ctx, f, w, h) => {
+      const P = view(w, h, [-0.3, 1.25, -0.45, 0.45], -th);
+      floorLine(ctx, P, -0.35, 1.35);
+      ghost(ctx, P, f0, 0, R);
+      balls(ctx, P, t.frames_10deg[f], css("--s1"), css("--surface"), R);
+      const [u, v] = P(1.15, 0.36); ctx.font = "500 12.5px " + css("--f-body"); ctx.fillStyle = css("--ink-2"); ctx.textAlign = "right"; ctx.fillText("10° slope, downhill →", u, v);
+    },
+  });
+  const angs = Array.from({ length: 71 }, (_, i) => i * 0.5), mu = 0.3;
+  const ice = angs.map(a => g * Math.sin(a * Math.PI / 180));
+  const fr = angs.map(a => { const r = a * Math.PI / 180; return Math.max(0, g * (Math.sin(r) - mu * Math.cos(r))); });
+  lineChart(document.getElementById("t4-acc"), {
+    w: 420, h: 300, margin: { l: 52 }, x: [0, 35], y: [0, 2.4], yTicks: [0, 0.5, 1, 1.5, 2], yFmt: v => v.toFixed(1), xTicks: [0, 10, 20, 30], xFmt: v => v + "°",
+    xLabel: "slope angle", yLabel: "speed-up down the slope", base: 0,
+    series: [{ xs: angs, ys: fr, color: css("--ref"), dash: true }, { xs: angs, ys: ice, color: css("--s1"), w: 1.5, opacity: 0.55 },
+      { kind: "dots", xs: t.angles, ys: t.gt_a, color: css("--s1"), r: 6 }, { kind: "rings", xs: t.angles, ys: t.nexus_a, color: css("--s2"), r: 9 }],
+    hover: xv => { const i = Math.round(xv * 2); const j = t.angles.findIndex(a => Math.abs(a - angs[i]) < 0.26);
+      const rows = [{ color: css("--s1"), value: ice[i].toFixed(3), label: "on ice" }, { color: css("--ref"), dash: true, value: fr[i].toFixed(3), label: "real friction" }];
+      if (j >= 0) rows.push({ color: css("--s1"), value: t.gt_a[j].toFixed(4), label: "simulator" }, { color: css("--s2"), value: t.nexus_a[j].toFixed(4), label: "NEXUS" });
+      return { x: angs[i], head: `${angs[i]}° slope`, rows }; },
+  });
+  legend("t4-legend", [{ color: css("--s1"), kind: "dot", label: "simulator" }, { color: css("--s2"), kind: "ring", label: "NEXUS" }, { color: css("--s1"), label: "on ice (g·sin θ)" }, { color: css("--ref"), kind: "dash", label: "real friction, μ = 0.3" }]);
+})();
+
+/* ================================================================== TEST 5 */
+(function () {
+  const A = D.t5.a; setText("[data-t5a-min]", Math.min(...A.min_dist).toFixed(3));
+  // 5a top view
+  const sv = document.getElementById("t5a-top"); const W = 320, H = 300; sv.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const xs = A.top_a.map(p => p[0]), zs = A.top_a.map(p => p[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, span = 0.36;
+  const X = lin(cx - span, cx + span, 10, W - 10), Z = lin(cz - span * H / W, cz + span * H / W, 10, H - 10), sc = (W - 20) / (2 * span);
+  const g = el("g", {}, sv);
+  A.top_b.forEach(p => { if (Math.abs(p[0] - cx) < span && Math.abs(p[1] - cz) < span) el("circle", { cx: X(p[0]), cy: Z(p[1]), r: R * sc, fill: "var(--ball-b)", stroke: "var(--ball-b-edge)", "stroke-width": 1.2 }, g); });
+  A.top_a.forEach(p => el("circle", { cx: X(p[0]), cy: Z(p[1]), r: R * sc, fill: "color-mix(in srgb, var(--s1) 35%, transparent)", stroke: "var(--s1)", "stroke-width": 2 }, g));
+  txt(g, 12, H - 8, "grey: B's top layer · blue: A's bottom layer", { fill: "var(--muted)", "font-size": 11.5 });
+
+  function stackPlayer(id, runs, box, aspectEach, extra) {
+    makePlayer(id + "-sim", id + "-player", {
+      n: runs[0].a.length, aspect: aspectEach * runs.length,
+      draw: (ctx, f, w, h) => {
+        const hh = h / runs.length;
+        runs.forEach((r, k) => {
+          ctx.save(); ctx.translate(0, k * hh);
+          const bx = typeof box === "function" ? box(r, f) : box;
+          const P = view(w, hh, bx);
+          floorLine(ctx, P, bx[0], bx[1]);
+          balls(ctx, P, r.b[f], css("--ball-b"), css("--ball-b-edge"), R);
+          balls(ctx, P, r.a[f], css("--s1"), css("--surface"), R);
+          if (extra) extra(ctx, P, r, f, k, bx);
+          ctx.restore();
+          if (k) { ctx.strokeStyle = css("--hair"); ctx.beginPath(); ctx.moveTo(0, k * hh); ctx.lineTo(w, k * hh); ctx.stroke(); }
+        });
+      },
+    });
+  }
+  // 5a side
+  const ax = A.a[0].map(p => p[0]); const ac = (Math.min(...ax) + Math.max(...ax)) / 2;
+  stackPlayer("t5a", [A], [ac - 0.5, ac + 0.5, -0.05, 0.6], 0.66, (ctx, P, r, f) => {
+    label(ctx, P, ac - 0.48, 0.56, `A's lowest ball: height ${A.a_bottom_y[f].toFixed(3)}`, "left", css("--ink"));
+    label(ctx, P, ac - 0.48, 0.505, `closest A–B distance: ${A.min_dist[f].toFixed(3)} (touch < 0.08)`, "left", css("--ink-2"));
+  });
+
+  // 5b chart
+  const B = D.t5.b, keys = ["0.06", "0.10"], cols = ["--s1", "--s2"];
+  const rhos = B.rhos.map(r => r * 100);
+  const slipVal = r => Math.max(1e-5, Math.abs(r.slip_while_on_b));
+  lineChart(document.getElementById("t5b-chart"), {
+    w: 420, h: 300, margin: { l: 52 }, x: [0, 85], y: [1e-5, 10], logY: true, yTicks: [1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1, 10],
+    yFmt: v => v >= 1 ? String(v) : v >= 0.01 ? v.toString() : "1e" + Math.round(Math.log10(v)), xTicks: [0, 20, 40, 60, 80], xFmt: v => v + "%",
+    xLabel: "push on A, % of its weight", yLabel: "slip along B",
+    series: keys.flatMap((k, i) => [{ xs: rhos, ys: B.runs[k].map(slipVal), color: css(cols[i]) }, { kind: "dots", xs: rhos, ys: B.runs[k].map(slipVal), color: css(cols[i]) }]),
+    before: (g, X2, Y2) => { keys.forEach(k => { const v = +k; el("line", { x1: X2(0), x2: X2(85), y1: Y2(v), y2: Y2(v), stroke: "var(--ref)", "stroke-dasharray": "4 4", "stroke-width": 1 }, g); txt(g, X2(1), Y2(v) + (v > 0.07 ? -5 : 14), "gap " + k, { fill: "var(--ink-2)", "font-size": 11.5 }); }); },
+    after: (g, X2, Y2) => { const r = B.runs["0.06"][4]; if (r.left_b_frame != null) txt(g, X2(80) - 8, Y2(slipVal(r)) - 10, "slid off B's end", { "text-anchor": "end", fill: "var(--ink)", "font-size": 12 }); },
+    hover: xv => { const i = rhos.reduce((b, v, j) => Math.abs(v - xv) < Math.abs(rhos[b] - xv) ? j : b, 0);
+      return { x: rhos[i], head: `push ${rhos[i]}% of weight`, rows: keys.map((k, j) => { const r = B.runs[k][i]; return { color: css(cols[j]), value: r.slip_while_on_b.toFixed(4), label: `spacing ${k}` + (Math.abs(r.slip_while_on_b) > +k / 2 ? " · slides" : " · stuck") + (r.left_b_frame != null ? " · left B" : "") }; }) }; },
+  });
+  legend("t5b-legend", keys.map((k, i) => ({ color: css(cols[i]), label: "balls " + k + " apart" })).concat([{ color: css("--ref"), kind: "dash", label: "one ball gap" }]));
+  const anims = B.runs["0.06"].filter(r => r.anim);
+  const follow = (r, f) => { const c = r.a[f].reduce((t, p) => t + p[0], 0) / r.a[f].length; return [c - 0.5, c + 0.5, -0.04, 0.3]; };
+  stackPlayer("t5b", anims.map(r => r.anim), follow, 0.34, (ctx, P, r, f, k, bx) => {
+    const pct = anims[k].rho * 100;
+    label(ctx, P, bx[0] + 0.02, 0.265, `push ${pct}% of weight · A has moved ${(r.rel[f] - r.rel[0]).toFixed(3)} along B`, "left", css("--ink"));
+    if (f >= 12) { const top = r.a[f].reduce((m, p) => p[1] > m[1] ? p : m, r.a[f][0]); const lx = Math.min(...r.a[f].map(p => p[0])); arrow(ctx, P, lx - 0.2, top[1], 0.14, 0, css("--force"), 2.5); }
+    if (!r.on_b[f]) label(ctx, P, bx[1] - 0.02, 0.21, "A has left B", "right", css("--ink-2"));
+  });
+
+  // 5c chart
+  const C = D.t5.c, kc = ["--s1", "--s2", "--s3"], mu = 0.3;
+  const series = [];
+  C.kicks.forEach((k, i) => {
+    const ts = k.u_rel.slice(12).map((_, j) => (j + 0.5) / 24); const ys = k.u_rel.slice(12);
+    const dec = mu * D.g * (1 + k.nA / k.nB);
+    series.push({ xs: ts, ys: ts.map(tt => Math.max(0, 1 - dec * tt / k.u0)), color: css("--ref"), dash: true, w: 1.5, opacity: 0.8 });
+    series.push({ xs: ts, ys, color: css(kc[i]) });
+  });
+  lineChart(document.getElementById("t5c-chart"), {
+    w: 420, h: 300, margin: { l: 52 }, x: [0, 1.5], y: [-0.4, 1.1], yTicks: [-0.4, 0, 0.4, 0.8], yFmt: v => (v * 100).toFixed(0) + "%", xTicks: [0, 0.5, 1, 1.5], xFmt: v => v + " s",
+    xLabel: "time after the kick", yLabel: "slip speed / kick speed", base: 0, series,
+    hover: xv => { const j = Math.max(0, Math.min(35, Math.round(xv * 24 - 0.5))); return { x: (j + 0.5) / 24, head: `${((j + 0.5) / 24).toFixed(2)} s after kick`, rows: C.kicks.map((k, i) => ({ color: css(kc[i]), value: (k.u_rel[12 + j] * 100).toFixed(0) + "%", label: "kick " + k.u0 })) }; },
+  });
+  legend("t5c-legend", C.kicks.map((k, i) => ({ color: css(kc[i]), label: "kick " + k.u0 })).concat([{ color: css("--ref"), kind: "dash", label: "real friction, μ = 0.3" }]));
+  const ca = C.kicks.filter(k => k.anim);
+  stackPlayer("t5c", ca.map(k => k.anim), follow, 0.34, (ctx, P, r, f, k, bx) => {
+    label(ctx, P, bx[0] + 0.02, 0.265, `kick ${ca[k].u0}` + (f >= 12 ? `   slip speed ${(ca[k].u_rel[Math.min(f, 47)] * 100).toFixed(0)}% of kick` : "   (settling)"), "left", css("--ink"));
+  });
+})();
+</script>
