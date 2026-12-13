@@ -1,0 +1,13 @@
+floor edge angle from the normal: mean 71.5 deg, min 7.9, max 89.7
+weights                  max|F_tangential|   max|F_normal|       ratio
+released-init                    0.000e+00       3.347e+03    0.00e+00
+random seed 0                    0.000e+00       3.279e+03    0.00e+00
+random seed 1                    0.000e+00       3.420e+03    0.00e+00
+random seed 2                    0.000e+00       3.474e+03    0.00e+00
+random seed 3                    0.000e+00       3.459e+03    0.00e+00
+random seed 4                    0.000e+00       3.528e+03    0.00e+00
+random seed 0 NO-detach           5.921e+00       3.279e+03    1.81e-03
+random seed 1 NO-detach           3.247e+00       3.419e+03    9.50e-04
+random seed 2 NO-detach           9.404e+00       3.473e+03    2.71e-03
+random seed 3 NO-detach           9.525e+00       3.459e+03    2.75e-03
+random seed 4 NO-detach           3.632e+00       3.526e+03    1.03e-03
