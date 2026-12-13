@@ -897,6 +897,8 @@ class NEXUSDynamics(nn.Module):
                         FR = torch.zeros_like(v_req)
                 else:
                     FR = torch.zeros_like(v_req)
+                if use_fric and self.floor_friction == "smooth":
+                    FR = FR + self._smooth_floor_friction_force(v_req, F_fl, mu_t)
                 force = _clip_vector_norm(FU + FR, force_clip)
                 vol = kwargs.get("vol", None)
                 if vol is None:
