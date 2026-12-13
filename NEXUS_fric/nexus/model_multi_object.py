@@ -263,6 +263,8 @@ class NEXUSDynamics(nn.Module):
         external_force_scale: float = 1.0,
         integrator: str = "semi_implicit",
         gravity: Tuple[float, float, float] = (0.0, -4.0, 0.0),
+        floor_friction: str = "none",  # none | prox (Coulomb, implicit step) | smooth (explicit, eps-smoothed)
+        friction_eps: float = 0.14,    # smoothing speed for floor_friction="smooth" only
         **_: Any,
     ):
         super().__init__()
@@ -313,6 +315,10 @@ class NEXUSDynamics(nn.Module):
         self.external_source = str(external_source)
         self.external_force_scale = float(external_force_scale)
         self.integrator = str(integrator)
+        self.floor_friction = str(floor_friction or "none").lower()
+        if self.floor_friction not in ("none", "prox", "smooth"):
+            raise ValueError(f"Unknown floor_friction: {floor_friction}")
+        self.friction_eps = float(friction_eps)
         self.register_buffer("default_g_vec", torch.tensor(gravity, dtype=torch.float32).view(1, 3))
 
         self.node_feature_dim = 14 + self.n_objects
