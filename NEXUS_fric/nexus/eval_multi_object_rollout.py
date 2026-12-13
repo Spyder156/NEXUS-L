@@ -215,6 +215,7 @@ def eval_ckpt(ckpt: str, data: str, out_dir: str, args: argparse.Namespace) -> N
             "repeat_index": int(b["repeat_index"].detach().cpu()),
             "n_objects": int(b["n_objects"].detach().cpu()),
             "k_tuple": ",".join([f"{x:g}" for x in kp]),
+            "floor_mu": float(b["floor_mu"].detach().cpu()) if "floor_mu" in b else 0.0,
         })
         rows.append(m)
     if not rows:
