@@ -1,0 +1,13 @@
+block: 48 particles, 761 springs; GT substeps 64, dt 0.0417
+
+Test 3: block on floor, pushed sideways once (v0 = 1.0 in x)
+  GT : floor contact frames 48/49; centroid v_x: min 1.000000, max 1.000000 -> distance in 2.0 s = 2.000 (Coulomb mu=0.3 would stop at 0.417)
+  NEXUS weights released: mean F_x per particle -9.25e-17, F_z +1.48e-16  (largest single |F| 2.6e+02)
+  NEXUS weights        0: mean F_x per particle -2.78e-16, F_z +2.22e-16  (largest single |F| 2.7e+02)
+  NEXUS weights        1: mean F_x per particle +2.96e-16, F_z -7.40e-17  (largest single |F| 2.8e+02)
+  NEXUS weights        2: mean F_x per particle +7.40e-17, F_z +7.40e-17  (largest single |F| 2.7e+02)
+
+Test 4: block on floor from rest, gravity tilted by theta (= a slope)
+  theta= 2.0: g sin = 0.1396 | GT a_x = 0.1396 | NEXUS F_x/N = 0.1396, 0.1396 | Coulomb mu=0.3: stick
+  theta=10.0: g sin = 0.6946 | GT a_x = 0.6946 | NEXUS F_x/N = 0.6946, 0.6946 | Coulomb mu=0.3: stick
+  theta=30.0: g sin = 2.0000 | GT a_x = 2.0000 | NEXUS F_x/N = 2.0000, 2.0000 | Coulomb mu=0.3: slide a=0.961
