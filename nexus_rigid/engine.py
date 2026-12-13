@@ -171,7 +171,7 @@ def find_contacts(world: World, st, margin: float):
     Pair rule: a probe of body a is tested against the surface of body b. Sphere bodies use only their own
     centre probe (exact); box-box uses both directions; planes only receive probes."""
     R = quat_to_mat(st["q"])
-    rows = {k: [] for k in ("ia", "ib", "p", "n", "gap")}
+    rows = {k: [] for k in ("ia", "ib", "pid", "p", "n", "gap")}
     n_b = len(world.shapes)
     for a in range(n_b):
         sa = world.shapes[a]
@@ -199,6 +199,7 @@ def find_contacts(world: World, st, margin: float):
             pc = pw[keep] - nw * (ra[keep] + 0.5 * gap[keep])[:, None]  # point between the two surfaces
             k = int(keep.sum())
             rows["ia"].append(torch.full((k,), a)); rows["ib"].append(torch.full((k,), b))
+            rows["pid"].append(torch.nonzero(keep)[:, 0])
             rows["p"].append(pc); rows["n"].append(nw); rows["gap"].append(gap[keep])
     if not rows["ia"]:
         return None
@@ -214,11 +215,14 @@ def tangents(n: torch.Tensor):
 
 
 def step(world: World, st, h: float, f_ext=None, tau_ext=None, kin_v=None, kin_w=None, iters: int = 40,
-         margin: float = 0.01, beta: float = 0.2, slop: float = 5e-4, contact_params=None):
+         margin: float = 0.01, beta: float = 0.2, slop: float = 5e-4, contact_params=None, warm=None,
+         warm_factor: float = 0.95):
     """One time step of length h [s]. f_ext, tau_ext: (n, 3) world force [N] / torque [N m] on each body.
     kin_v, kin_w: (n, 3) velocities imposed on kinematic (mass 0) bodies. contact_params(ct) -> (mu, e) per
     contact may override the per-body values (this is where a learned head plugs in).
-    Returns the new state and the contact info (with impulses) for diagnostics."""
+    warm: the previous step's contact info (ct); impulses of contacts present in both steps (same bodies and
+    probe) start from warm_factor x their previous value (warm start: fewer iterations, no drift at rest).
+    Returns the new state and the contact info (with impulses), which is also the next step's warm start."""
     m, inv_m, _, I_b_inv = world.tensors()
     dyn = (m > 0)
     R = quat_to_mat(st["q"])
@@ -264,6 +268,23 @@ def step(world: World, st, h: float, f_ext=None, tau_ext=None, kin_v=None, kin_w
         push_out = beta * (-gap - slop).clamp_min(0.0) / h
         target = torch.where(hit, torch.maximum(bounce, push_out), -gap / h)
         ln = torch.zeros_like(gap); lt1 = torch.zeros_like(gap); lt2 = torch.zeros_like(gap)
+        nb_ = len(world.shapes)
+        key = (ia * nb_ + ib) * 1_000_000 + ct["pid"]
+        if warm is not None and "key" in warm:
+            order = torch.argsort(warm["key"]); ks = warm["key"][order]
+            pos = torch.searchsorted(ks, key).clamp_max(len(ks) - 1)
+            hitk = ks[pos] == key
+            src = order[pos]
+            ln = torch.where(hitk, warm_factor * warm["ln"][src], ln)
+            Pt_old = warm_factor * warm["Pt"][src]
+            lt1 = torch.where(hitk, (Pt_old * t1).sum(1), lt1); lt2 = torch.where(hitk, (Pt_old * t2).sum(1), lt2)
+            cap = mu * ln; mag0 = torch.sqrt(lt1 * lt1 + lt2 * lt2 + 1e-30); s0 = torch.clamp(cap / mag0, max=1.0)
+            lt1, lt2 = lt1 * s0, lt2 * s0
+            P0 = ln[:, None] * n + lt1[:, None] * t1 + lt2[:, None] * t2
+            dv = torch.zeros_like(v).index_add_(0, ia, P0).index_add_(0, ib, -P0) * inv_m[:, None]
+            L = torch.zeros_like(w).index_add_(0, ia, cross(ra, P0)).index_add_(0, ib, -cross(rb, P0))
+            v = v + torch.where(dyn[:, None], dv, torch.zeros_like(dv))
+            w = w + torch.where(dyn[:, None], (I_w_inv @ L[..., None])[..., 0], torch.zeros_like(L))
         for _ in range(iters):
             u = relvel(v, w)
             ln_new = (ln + (target - (u * n).sum(1)) / Kn).clamp_min(0.0)
@@ -278,7 +299,8 @@ def step(world: World, st, h: float, f_ext=None, tau_ext=None, kin_v=None, kin_w
             L = torch.zeros_like(w).index_add_(0, ia, cross(ra, P)).index_add_(0, ib, -cross(rb, P))
             v = v + torch.where(dyn[:, None], dv, torch.zeros_like(dv))
             w = w + torch.where(dyn[:, None], (I_w_inv @ L[..., None])[..., 0], torch.zeros_like(L))
-        ct.update({"ln": ln, "lt1": lt1, "lt2": lt2, "mu": mu, "e": e})
+        ct.update({"ln": ln, "lt1": lt1, "lt2": lt2, "mu": mu, "e": e, "key": key,
+                   "Pt": lt1[:, None] * t1 + lt2[:, None] * t2})
     # 3) integrate pose
     x = st["x"] + h * v
     q = quat_mul(quat_exp(h * w), st["q"])
