@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pth
+*.wcache_*
+NEXUS_fric/nexus/checkpoints_multi_object/
+viz/nexus_friction_probes.html
+.github/
