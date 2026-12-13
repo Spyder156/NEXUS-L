@@ -1,0 +1,4 @@
+sphere volume    median NN spacing = 0.164   (contact diameter 2r_p = 0.08)
+sphere surface   median NN spacing = 0.142   (contact diameter 2r_p = 0.08)
+cube volume      median NN spacing = 0.206   (contact diameter 2r_p = 0.08)
+cube surface     median NN spacing = 0.189   (contact diameter 2r_p = 0.08)
