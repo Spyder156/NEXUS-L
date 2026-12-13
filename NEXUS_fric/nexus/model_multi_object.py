@@ -857,6 +857,8 @@ class NEXUSDynamics(nn.Module):
         hdt = float(dt) / float(n_sub)
         x_cur, v_cur = x, v
         last_diag: Dict[str, Any] = {}
+        floor_mu = kwargs.pop("floor_mu", None)  # object-floor Coulomb coefficient; ignored when floor_friction="none"
+        use_fric = self.floor_friction != "none" and floor_mu is not None
         for _ in range(n_sub):
             with torch.enable_grad():
                 x_req = x_cur.detach().requires_grad_(True)
@@ -875,6 +877,19 @@ class NEXUSDynamics(nn.Module):
                     **kwargs,
                 )
                 need_graph = self.training
+                if use_fric:
+                    # lambda_n from NEXUS's own learned floor contact: F_fl = -dU_floor/dx - dR_floor/dv, (N,3),
+                    # along the floor normal(s). No create_graph: a lagged (detached) input to the friction law.
+                    F_fl = torch.zeros_like(x_req)
+                    U_fl, R_fl = diag.get("U_floor_contact_tensor"), diag.get("R_floor_contact_tensor")
+                    if torch.is_tensor(U_fl) and U_fl.requires_grad:
+                        F_fl = F_fl - torch.autograd.grad(U_fl, x_req, retain_graph=True)[0]
+                    if torch.is_tensor(R_fl) and R_fl.requires_grad:
+                        g_r = torch.autograd.grad(R_fl, v_req, retain_graph=True, allow_unused=True)[0]
+                        if g_r is not None:
+                            F_fl = F_fl - g_r
+                    F_fl = F_fl.detach()
+                    mu_t = self._mu_tensor(floor_mu, x_req.size(0), device, dtype)
                 FU = -torch.autograd.grad(U, x_req, create_graph=need_graph, retain_graph=True, allow_unused=False)[0]
                 if R.requires_grad:
                     FR = -torch.autograd.grad(R, v_req, create_graph=need_graph, retain_graph=need_graph, allow_unused=True)[0]
