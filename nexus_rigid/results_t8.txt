@@ -1,0 +1,4 @@
+
+T8  kinematic finger (sphere r=0.02) pushes a box at 0.3 m/s for 1 s, mu = 0.4, at h = 1/240 and h = 1/96
+    h=1/240: box moved 203.5 mm, turned +67.05 deg, max tilt 0.000 deg, max sink 0.00 mm, finger-box gap at end 101.6 mm from centre
+    h=1/96: box moved 203.7 mm, turned +66.94 deg, max tilt 0.003 deg, max sink 0.01 mm, finger-box gap at end 101.6 mm from centre

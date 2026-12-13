@@ -1,0 +1,5 @@
+
+T6  ball (r=0.1) dropped from 1.0 m (bottom height) onto the floor, mu = 0
+    e=0.0: rebound apex 0.0000 m vs e^2 * 1.0 = 0.0000 m
+    e=0.5: rebound apex 0.2551 m vs e^2 * 1.0 = 0.2500 m
+    e=1.0: rebound apex 1.0046 m vs e^2 * 1.0 = 1.0000 m

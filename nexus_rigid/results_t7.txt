@@ -1,0 +1,4 @@
+
+T7  box A (1 kg, 1 m/s) slides into box B (1 kg, at rest), frictionless floor
+    e=0.0: final v_A +0.5000, v_B +0.5000 (want +0.5, +0.5) | total momentum 1.000000 (want 1) | max box-box overlap 0.00 mm
+    e=1.0: final v_A +0.0000, v_B +1.0000 (want +0.0, +1.0) | total momentum 1.000000 (want 1) | max box-box overlap 0.00 mm

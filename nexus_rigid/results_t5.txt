@@ -1,0 +1,4 @@
+
+T5  box on box on the floor, 3 s at rest
+    h=1/240: top box drift 0.1291 mm sideways, 0.154 mm down | bottom box sink 0.181 mm | KE at end 3.65e-09 J | 2.7 s wall
+    h=1/96: top box drift 0.3362 mm sideways, 0.400 mm down | bottom box sink 0.471 mm | KE at end 2.29e-08 J | 1.0 s wall

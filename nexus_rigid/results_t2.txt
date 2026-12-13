@@ -1,0 +1,6 @@
+
+T2  box 0.4 x 0.2 x 0.3 m, 2 kg, kicked to 2 m/s on the floor
+    mu=0.2, h=1/240: stops at 1.0152 m vs 1.0194 (-0.41%), t 1.021 vs 1.019 s | max sink 0.00 mm | max tilt 0.000 deg
+    mu=0.2, h=1/96: stops at 1.0090 m vs 1.0194 (-1.02%), t 1.021 vs 1.019 s | max sink 0.00 mm | max tilt 0.000 deg
+    mu=0.5, h=1/240: stops at 0.4036 m vs 0.4077 (-1.02%), t 0.408 vs 0.408 s | max sink 0.00 mm | max tilt 0.000 deg
+    mu=0.5, h=1/96: stops at 0.3974 m vs 0.4077 (-2.55%), t 0.448 vs 0.408 s | max sink 0.00 mm | max tilt 0.000 deg

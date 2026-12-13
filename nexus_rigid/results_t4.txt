@@ -1,0 +1,6 @@
+
+T4a frictionless floor, F = 4 N along x applied 0.1 m off-centre (in z): w_y = F d t / I_yy
+    at 0.5 s: w_y = 4.80000 vs 4.80000 rad/s | v_x = 1.00000 vs 1.00000 m/s
+T4b box spinning at 6 rad/s about y on the floor, mu = 0.3
+    4 corner contacts (load mg/4 each by symmetry: exact): stops at 0.1750 s vs 0.1699 s for equal load (+3.01%) | centre drift 0.000 mm
+    5x5 base grid (load split undetermined): stops at 0.3250 s vs 0.2574 s for equal load (+26.27%) | centre drift 0.000 mm
