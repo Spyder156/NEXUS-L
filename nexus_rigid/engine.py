@@ -124,3 +124,82 @@ def inertia_body(shape: Shape, mass: float) -> torch.Tensor:
         a, b, c = (2 * shape.size).tolist()
         return torch.diag(torch.tensor([b * b + c * c, a * a + c * c, a * a + b * b], dtype=shape.size.dtype)) * mass / 12.0
     return torch.zeros(3, 3, dtype=shape.size.dtype)
+
+
+# ----------------------------------------------------------------------------- world
+
+
+@dataclass
+class World:
+    """Bodies and their state. mass = 0 marks a static or kinematic body (infinite mass; kinematic bodies
+    keep the velocity you set). mu/e: friction and restitution per body; a contact uses the pair's
+    geometric-mean mu and max e unless contact_params overrides them."""
+    shapes: list = field(default_factory=list)
+    mass: list = field(default_factory=list)
+    mu: list = field(default_factory=list)
+    e: list = field(default_factory=list)
+    x0: list = field(default_factory=list)
+    q0: list = field(default_factory=list)
+    gravity: float = 9.81
+    dtype: torch.dtype = torch.float64
+
+    def add(self, shape: Shape, mass: float, x, q=None, mu: float = 0.5, e: float = 0.0) -> int:
+        self.shapes.append(shape); self.mass.append(float(mass)); self.mu.append(float(mu)); self.e.append(float(e))
+        self.x0.append(torch.as_tensor(x, dtype=self.dtype))
+        self.q0.append(torch.tensor([1.0, 0, 0, 0], dtype=self.dtype) if q is None else torch.as_tensor(q, dtype=self.dtype))
+        return len(self.shapes) - 1
+
+    def init_state(self):
+        n = len(self.shapes)
+        return {"x": torch.stack(self.x0), "q": torch.stack(self.q0),
+                "v": torch.zeros(n, 3, dtype=self.dtype), "w": torch.zeros(n, 3, dtype=self.dtype)}
+
+    def tensors(self):
+        m = torch.tensor(self.mass, dtype=self.dtype)
+        inv_m = torch.where(m > 0, 1.0 / m.clamp_min(1e-30), torch.zeros_like(m))
+        I_b = torch.stack([inertia_body(s, mm) for s, mm in zip(self.shapes, self.mass)])
+        I_b_inv = torch.stack([torch.linalg.inv(I) if mm > 0 else torch.zeros_like(I) for I, mm in zip(I_b, self.mass)])
+        return m, inv_m, I_b, I_b_inv
+
+
+def cross(a, b):
+    return torch.linalg.cross(a, b, dim=-1)
+
+
+def find_contacts(world: World, st, margin: float):
+    """All probe-vs-surface contacts with gap < margin. Returns dict of (C, ...) tensors.
+    Pair rule: a probe of body a is tested against the surface of body b. Sphere bodies use only their own
+    centre probe (exact); box-box uses both directions; planes only receive probes."""
+    R = quat_to_mat(st["q"])
+    rows = {k: [] for k in ("ia", "ib", "p", "n", "gap")}
+    n_b = len(world.shapes)
+    for a in range(n_b):
+        sa = world.shapes[a]
+        if sa.kind == "plane" or len(sa.probes) == 0:
+            continue
+        pw = st["x"][a] + sa.probes[:, :3] @ R[a].T                      # probe centres, world
+        ra = sa.probes[:, 3]
+        for b in range(n_b):
+            if b == a:
+                continue
+            sb = world.shapes[b]
+            if world.mass[a] == 0 and world.mass[b] == 0:
+                continue
+            if sb.kind == "sphere" and sa.kind != "sphere":
+                continue                                               # handled from the sphere's side
+            if sa.kind == "sphere" and sb.kind == "sphere" and a > b:
+                continue                                               # one direction is exact
+            pl = (pw - st["x"][b]) @ R[b]                              # into b's frame
+            d, nl = sb.sdf_local(pl)
+            gap = d - ra
+            keep = gap < margin
+            if not bool(keep.any()):
+                continue
+            nw = nl[keep] @ R[b].T
+            pc = pw[keep] - nw * (ra[keep] + 0.5 * gap[keep])[:, None]  # point between the two surfaces
+            k = int(keep.sum())
+            rows["ia"].append(torch.full((k,), a)); rows["ib"].append(torch.full((k,), b))
+            rows["p"].append(pc); rows["n"].append(nw); rows["gap"].append(gap[keep])
+    if not rows["ia"]:
+        return None
+    return {k: torch.cat(v) for k, v in rows.items()}
