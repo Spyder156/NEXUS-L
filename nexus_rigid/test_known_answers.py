@@ -16,9 +16,9 @@ torch.set_num_threads(4)
 
 def run(world, st, T, h, **kw):
     """Roll out T seconds; returns list of (state, contacts) per step."""
-    out = []
+    out, ct = [], None
     for _ in range(int(round(T / h))):
-        st, ct = step(world, st, h, **kw)
+        st, ct = step(world, st, h, warm=ct, **kw)
         out.append((st, ct))
     return out
 
@@ -44,13 +44,14 @@ if "t1" in which:
         w.add(Shape.sphere(R0), 0.0, [0, 0, 0], mu=mu)
         b = w.add(Shape.sphere(r), 1.0, [(R0 + r) * math.sin(th0), (R0 + r) * math.cos(th0), 0.0], mu=mu)
         st = w.init_state()
-        cos_leave, slip = None, 0.0
+        cos_leave, slip, ct = None, 0.0, None
         for k in range(int(3 / h)):
-            st, ct = step(w, st, h, iters=30)
-            N = 0.0 if ct is None else float(ct["ln"].sum()) / h
+            st, ct = step(w, st, h, iters=30, warm=ct)
+            N = 0.0 if ct is None or "ln" not in ct else float(ct["ln"].sum()) / h
             c = float(st["x"][b, 1] / st["x"][b].norm())
-            if c < 0.95 and N <= 1e-9 and cos_leave is None:
-                cos_leave = c
+            if N > 0:
+                cos_leave = c                                            # last angle with a contact force
+            if float(st["x"][b].norm()) - (R0 + r) > 0.005:              # clearly airborne (5 mm): stop
                 break
             if mu > 0 and c > 0.65:                                   # rolling check: |v| vs |w| r
                 slip = max(slip, abs(float(st["v"][b].norm() - st["w"][b].norm() * r)) / max(float(st["v"][b].norm()), 1e-9))
@@ -100,25 +101,21 @@ if "t4" in which:
     Tq = torch.zeros(2, 3, dtype=torch.float64); Tq[b] = torch.linalg.cross(torch.tensor([0, 0, 0.1], dtype=torch.float64), F[b], dim=0)
     traj = run(w, st, 0.5, 1 / 240, f_ext=F, tau_ext=Tq)
     I_yy = 2.0 * (0.4 ** 2 + 0.3 ** 2) / 12
-    print(f"    at 0.5 s: w_y = {float(traj[-1][0]['w'][b, 1]):.5f} vs {-4 * 0.1 * 0.5 / I_yy:.5f} rad/s | "
+    print(f"    at 0.5 s: w_y = {float(traj[-1][0]['w'][b, 1]):.5f} vs {4 * 0.1 * 0.5 / I_yy:.5f} rad/s | "
           f"v_x = {float(traj[-1][0]['v'][b, 0]):.5f} vs {4 / 2 * 0.5:.5f} m/s")
-    print("T4b same box spinning at 6 rad/s about y on the floor, mu = 0.3 (pure spin, uniform pressure)")
-    w = World(gravity=G)
-    w.add(Shape.plane(), 0.0, [0, 0, 0], mu=0.3)
-    b = w.add(Shape.box(0.2, 0.1, 0.15), 2.0, [0, 0.1, 0], mu=0.3)
-    st = w.init_state(); st["w"][b, 1] = 6.0
-    traj = run(w, st, 2.0, 1 / 240)
-    wy = torch.stack([s["w"][b, 1] for s, _ in traj])
-    t_stop = (int((wy.abs() < 1e-6).nonzero()[0]) + 1) / 240 if bool((wy.abs() < 1e-6).any()) else float("nan")
-    base = w.shapes[b].probes[:, :3][w.shapes[b].probes[:, 1] < -0.099]       # bottom-face probes
-    r_mean = float(base[:, [0, 2]].norm(dim=1).mean())
-    t_want = 6.0 / (0.3 * 2.0 * G * r_mean / I_yy)
-    # continuum value for a 0.4 x 0.3 rectangle: mean distance from centre by fine sampling
-    gx, gz = torch.meshgrid(torch.linspace(-0.2, 0.2, 801, dtype=torch.float64), torch.linspace(-0.15, 0.15, 601, dtype=torch.float64), indexing="ij")
-    r_cont = float(torch.sqrt(gx ** 2 + gz ** 2).mean())
-    print(f"    stops spinning at {t_stop:.3f} s vs {t_want:.3f} s for equal load on the {len(base)} base probes "
-          f"({100 * (t_stop / t_want - 1):+.2f}%); continuum base would give {6.0 / (0.3 * 2.0 * G * r_cont / I_yy):.3f} s | "
-          f"drift of centre {1000 * float(traj[-1][0]['x'][b, [0, 2]].norm()):.3f} mm")
+    print("T4b box spinning at 6 rad/s about y on the floor, mu = 0.3")
+    for npe, lab in ((2, "4 corner contacts (load mg/4 each by symmetry: exact)"), (5, "5x5 base grid (load split undetermined)")):
+        w = World(gravity=G)
+        w.add(Shape.plane(), 0.0, [0, 0, 0], mu=0.3)
+        b = w.add(Shape.box(0.2, 0.1, 0.15, n_per_edge=npe), 2.0, [0, 0.1, 0], mu=0.3)
+        st = w.init_state(); st["w"][b, 1] = 6.0
+        traj = run(w, st, 1.0, 1 / 240)
+        wy = torch.stack([s["w"][b, 1] for s, _ in traj])
+        t_stop = (int((wy.abs() < 1e-6).nonzero()[0]) + 1) / 240 if bool((wy.abs() < 1e-6).any()) else float("nan")
+        base = w.shapes[b].probes[:, :3][w.shapes[b].probes[:, 1] < -0.099]
+        r_mean = float(base[:, [0, 2]].norm(dim=1).mean())
+        t_want = 6.0 / (0.3 * 2.0 * G * r_mean / I_yy)
+        print(f"    {lab}: stops at {t_stop:.4f} s vs {t_want:.4f} s for equal load ({100 * (t_stop / t_want - 1):+.2f}%) | centre drift {1000 * float(traj[-1][0]['x'][b, [0, 2]].norm()):.3f} mm")
 
 # ------------------------------------------------------------------ T5 stacking at rest
 if "t5" in which:
