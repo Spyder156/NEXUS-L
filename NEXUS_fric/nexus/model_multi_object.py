@@ -913,11 +913,16 @@ class NEXUSDynamics(nn.Module):
                 dynamic = (types == 0).to(dtype).view(-1, 1)
                 acc = force / mass * dynamic
                 acc = _clip_vector_norm(acc, acc_clip)
+                prox = use_fric and self.floor_friction == "prox"
                 if (self.integrator or "semi_implicit").lower() in ("explicit", "forward"):
                     x_next_dyn = x_req + v_req * hdt
                     v_next_dyn = v_req + acc * hdt
+                    if prox:
+                        v_next_dyn = self._prox_floor_friction(v_next_dyn, F_fl, mu_t, mass, hdt)
                 else:
                     v_next_dyn = v_req + acc * hdt
+                    if prox:
+                        v_next_dyn = self._prox_floor_friction(v_next_dyn, F_fl, mu_t, mass, hdt)
                     x_next_dyn = x_req + v_next_dyn * hdt
                 x_cur = torch.where(dynamic.bool(), x_next_dyn, x_req.detach())
                 v_cur = torch.where(dynamic.bool(), v_next_dyn, torch.zeros_like(v_req))
