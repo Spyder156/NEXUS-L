@@ -1,0 +1,5 @@
+
+(settle: 24 frames in 803.4 s)
+B6  sticking cases run for 6 s: displacement in each 1-second window (should shrink to ~0)
+    slope 16 deg   centroid mm per 1 s:  13.198   0.165  -0.007  -0.003  -0.002  -0.002 | contact layer:  12.149   0.200   0.000   0.000   0.000   0.000
+    push rho=0.28  centroid mm per 1 s:   9.259   0.014  -0.016  -0.002  -0.003  -0.001 | contact layer:   8.192   0.049   0.000   0.000   0.000   0.000

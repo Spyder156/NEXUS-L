@@ -1,0 +1,7 @@
+
+(settle: 24 frames in 93.1 s)
+
+B5  smoothed explicit variant (eps = 0.14), same tests
+    slide mu=0.3: distance 0.4413 vs Coulomb 0.4167; bottom-layer speed at 2 s -0.0002
+    slope theta=10.0 (should stick):   151.215 mm in 1.5 s after settling -> creep speed 101.7 mm/s
+    slope theta=16.0 (should stick):   404.877 mm in 1.5 s after settling -> creep speed 306.7 mm/s

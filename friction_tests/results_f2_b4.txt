@@ -1,0 +1,8 @@
+
+(settle: 24 frames in 85.4 s)
+
+B4  steady sideways push rho*g per particle, mu = 0.3
+    rho=0.20:    1.121 mm in first 0.5 s,     0.231 mm in next 1.5 s | a = -0.0002 vs Coulomb 0.0000
+    rho=0.28:    7.890 mm in first 0.5 s,     1.382 mm in next 1.5 s | a = -0.0018 vs Coulomb 0.0000
+    rho=0.32:   24.814 mm in first 0.5 s,   197.790 mm in next 1.5 s | a = 0.0801 vs Coulomb 0.0800
+    rho=0.50:  107.829 mm in first 0.5 s,  1524.710 mm in next 1.5 s | a = 0.8000 vs Coulomb 0.8000

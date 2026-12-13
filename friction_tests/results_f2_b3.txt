@@ -1,0 +1,9 @@
+
+(settle: 24 frames in 61.3 s)
+
+B3  slope via tilted gravity, mu = 0.3 (sticks below 16.70 deg)
+    theta=10.0:    0.802 mm in first 0.5 s,     0.209 mm in next 1.5 s | a = -0.0002 vs Coulomb 0.0000
+    theta=16.0:   10.599 mm in first 0.5 s,     2.764 mm in next 1.5 s | a = -0.0042 vs Coulomb 0.0000
+    theta=17.5:   22.454 mm in first 0.5 s,   158.621 mm in next 1.5 s | a = 0.0585 vs Coulomb 0.0584
+    theta=20.0:   42.869 mm in first 0.5 s,   491.725 mm in next 1.5 s | a = 0.2405 vs Coulomb 0.2404
+    theta=30.0:  126.966 mm in first 0.5 s,  1823.315 mm in next 1.5 s | a = 0.9608 vs Coulomb 0.9608

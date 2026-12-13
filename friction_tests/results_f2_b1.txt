@@ -1,0 +1,4 @@
+
+(settle: 24 frames in 830.5 s)
+B1  one instant: sum(lambda) - N g = -20.6839; N * a_y = -20.6839  (must match; tangential part of floor force 0.0e+00)
+    sum(lambda) over 2 s: mean 191.987 (min 167.5, max 215.8) vs weight N g = 192.000

@@ -1,0 +1,6 @@
+
+(settle: 24 frames in 95.7 s)
+
+B2  slide: settled block kicked to v0 = 1.0 (NEXUS + prox friction)
+    mu=0.3: stop distance 0.4150 vs 0.4167 (-0.4%) | contact layer stops at 0.833s vs 0.833s | centroid moves 0.613 mm after that
+    mu=0.5: stop distance 0.2478 vs 0.2500 (-0.9%) | contact layer stops at 0.500s vs 0.500s | centroid moves 0.871 mm after that
