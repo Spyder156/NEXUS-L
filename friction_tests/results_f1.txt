@@ -1,0 +1,28 @@
+A0  mu = 0 vs original simulator (kicked block, 24 frames)
+    positions identical: True, velocities identical: True
+
+A1  apply_floor_friction on hand-computed cases (h = 0.01, mu = 0.5, mass 1)
+    sliding fast: loses h*mu*N = 0.05    got [ 0.95 -0.2   0.  ]  want [ 0.95 -0.2   0.  ]
+    slow (0.05): stops exactly           got [0. 0. 0.]  want [0. 0. 0.]
+    diagonal: keeps direction            got [0.57 0.   0.76]  want [0.57 0.   0.76]
+    no contact: unchanged                got [1. 0. 0.]  want [1. 0. 0.]
+    all match: True; KE never increases: True
+
+A2  slide: settled block kicked to v0 = 1.0 in x; stop distance / time vs Coulomb
+    mu=0.1: distance at 2 s (still sliding) 1.1997 vs 1.2000 (-0.0%) | contact layer stops at nans vs 2.500s | creep after stopping nan mm
+    mu=0.3: stop distance 0.4159 vs 0.4167 (-0.2%) | contact layer stops at 0.833s vs 0.833s | creep after stopping 0.0000 mm
+    mu=0.5: stop distance 0.2494 vs 0.2500 (-0.3%) | contact layer stops at 0.500s vs 0.500s | creep after stopping 0.0000 mm
+
+A3  slope via tilted gravity, mu = 0.3 (sticks below atan(0.3) = 16.70 deg)
+    theta=10.0: moved    0.141 mm in first 0.5 s,     0.063 mm in next 1.5 s | a = -0.0000 vs Coulomb 0.0000 | STICK expected
+    theta=15.0: moved    1.582 mm in first 0.5 s,     0.008 mm in next 1.5 s | a = -0.0000 vs Coulomb 0.0000 | STICK expected
+    theta=16.0: moved    3.292 mm in first 0.5 s,     0.081 mm in next 1.5 s | a = -0.0001 vs Coulomb 0.0000 | STICK expected
+    theta=17.5: moved   14.804 mm in first 0.5 s,   132.744 mm in next 1.5 s | a = 0.0584 vs Coulomb 0.0584 | SLIDE expected
+    theta=20.0: moved   36.411 mm in first 0.5 s,   470.382 mm in next 1.5 s | a = 0.2405 vs Coulomb 0.2404 | SLIDE expected
+    theta=30.0: moved  123.658 mm in first 0.5 s,  1812.352 mm in next 1.5 s | a = 0.9608 vs Coulomb 0.9608 | SLIDE expected
+
+A4  steady sideways push f = rho*g per particle, mu = 0.3
+    rho=0.20: moved    0.218 mm in first 0.5 s,     0.061 mm in next 1.5 s | a = -0.0000 vs Coulomb 0.0000
+    rho=0.28: moved    2.297 mm in first 0.5 s,    -0.003 mm in next 1.5 s | a = -0.0000 vs Coulomb 0.0000
+    rho=0.32: moved   17.325 mm in first 0.5 s,   172.680 mm in next 1.5 s | a = 0.0800 vs Coulomb 0.0800
+    rho=0.50: moved  103.947 mm in first 0.5 s,  1512.068 mm in next 1.5 s | a = 0.8000 vs Coulomb 0.8000
