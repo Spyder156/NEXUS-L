@@ -55,3 +55,72 @@ def quat_exp(rotvec: torch.Tensor) -> torch.Tensor:
 def axis_angle_quat(axis, angle: float, dtype=torch.float64) -> torch.Tensor:
     a = torch.as_tensor(axis, dtype=dtype)
     return quat_exp(a / a.norm() * angle)
+
+
+# ----------------------------------------------------------------------------- shapes
+
+
+@dataclass
+class Shape:
+    """kind: 'sphere' (size = [r]), 'box' (size = half extents [hx, hy, hz]), 'plane' (y = 0 of the body
+    frame, normal +y_body; static only). probes: (P, 4) body-frame contact probes (xyz, radius)."""
+    kind: str
+    size: torch.Tensor
+    probes: torch.Tensor
+
+    @staticmethod
+    def sphere(r: float, dtype=torch.float64) -> "Shape":
+        return Shape("sphere", torch.tensor([r], dtype=dtype), torch.tensor([[0.0, 0.0, 0.0, r]], dtype=dtype))
+
+    @staticmethod
+    def box(hx: float, hy: float, hz: float, n_per_edge: int = 5, dtype=torch.float64) -> "Shape":
+        """Probes: an n x n grid on every face (corners and edges included), radius 0."""
+        h = torch.tensor([hx, hy, hz], dtype=dtype)
+        g = torch.linspace(-1.0, 1.0, n_per_edge, dtype=dtype)
+        pts = []
+        for ax in range(3):
+            o = [i for i in range(3) if i != ax]
+            u, w = torch.meshgrid(g, g, indexing="ij")
+            for s in (-1.0, 1.0):
+                p = torch.zeros(u.numel(), 3, dtype=dtype)
+                p[:, ax] = s; p[:, o[0]] = u.reshape(-1); p[:, o[1]] = w.reshape(-1)
+                pts.append(p)
+        p = torch.unique(torch.cat(pts).mul(1e6).round().div(1e6), dim=0) * h
+        return Shape("box", h, torch.cat([p, torch.zeros(len(p), 1, dtype=dtype)], 1))
+
+    @staticmethod
+    def plane(dtype=torch.float64) -> "Shape":
+        return Shape("plane", torch.zeros(1, dtype=dtype), torch.zeros(0, 4, dtype=dtype))
+
+    def sdf_local(self, p: torch.Tensor):
+        """Signed distance (P,) and outward unit normal (P, 3) of body-frame points p (P, 3)."""
+        if self.kind == "plane":
+            n = torch.zeros_like(p); n[:, 1] = 1.0
+            return p[:, 1], n
+        if self.kind == "sphere":
+            d = p.norm(dim=1)
+            return d - self.size[0], p / d.clamp_min(1e-12)[:, None]
+        if self.kind == "box":
+            qd = p.abs() - self.size                                # per-axis distance outside the slab
+            out = qd.clamp_min(0.0)
+            outside = out.norm(dim=1)
+            inside = qd.max(dim=1).values.clamp_max(0.0)
+            d = outside + inside
+            n_out = torch.sign(p) * out / outside.clamp_min(1e-12)[:, None]
+            ax = qd.argmax(dim=1)
+            n_in = torch.zeros_like(p)
+            n_in[torch.arange(len(p)), ax] = torch.sign(p[torch.arange(len(p)), ax])
+            n = torch.where((outside > 1e-12)[:, None], n_out, n_in)
+            return d, n
+        raise ValueError(self.kind)
+
+
+def inertia_body(shape: Shape, mass: float) -> torch.Tensor:
+    """Body-frame inertia tensor (3, 3), uniform density, about the centre."""
+    if shape.kind == "sphere":
+        i = 0.4 * mass * shape.size[0] ** 2
+        return torch.eye(3, dtype=shape.size.dtype) * i
+    if shape.kind == "box":
+        a, b, c = (2 * shape.size).tolist()
+        return torch.diag(torch.tensor([b * b + c * c, a * a + c * c, a * a + b * b], dtype=shape.size.dtype)) * mass / 12.0
+    return torch.zeros(3, 3, dtype=shape.size.dtype)
