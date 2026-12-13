@@ -793,6 +793,44 @@ class NEXUSDynamics(nn.Module):
         diag["U_ext_tensor"] = U_ext
         return U, R, diag
 
+    @staticmethod
+    def _mu_tensor(mu: Any, n: int, device: torch.device, dtype: torch.dtype) -> torch.Tensor:
+        """Object-floor Coulomb coefficient as (N, 1): accepts a float, a 0-d/1-element tensor (one per
+        episode) or a per-particle (N,) tensor."""
+        if not torch.is_tensor(mu):
+            mu = torch.tensor(float(mu), device=device, dtype=dtype)
+        mu = mu.to(device=device, dtype=dtype).reshape(-1)
+        if mu.numel() == n:
+            return mu.view(n, 1)
+        return mu[:1].view(1, 1).expand(n, 1)
+
+    @staticmethod
+    def _floor_tangent(v: torch.Tensor, F_fl: torch.Tensor):
+        """F_fl: (N, 3) floor contact force on each particle (detached). Its direction is the contact
+        normal, its norm is lambda_n >= 0. Returns lambda_n (N,1), touching mask (N,1), sliding velocity
+        v_t = v - (v . n) n (N,3); the floor is static."""
+        lam = torch.norm(F_fl, dim=-1, keepdim=True)
+        touch = lam > 0
+        nhat = torch.where(touch, F_fl / lam.clamp_min(1e-12), torch.zeros_like(F_fl))
+        v_t = v - (v * nhat).sum(-1, keepdim=True) * nhat
+        return lam, touch, v_t
+
+    def _prox_floor_friction(self, v: torch.Tensor, F_fl: torch.Tensor, mu: torch.Tensor, mass: torch.Tensor, h: float) -> torch.Tensor:
+        """Coulomb floor friction as the implicit (proximal) step of D(v_t) = mu * lambda_n * |v_t|:
+        v_t <- v_t * max(0, 1 - h mu lambda_n / (m |v_t|)). Exact stick/slip, never adds energy.
+        v: (N,3) velocity after this substep's force update; mass: (N,1)."""
+        lam, touch, v_t = self._floor_tangent(v, F_fl)
+        speed = torch.sqrt((v_t * v_t).sum(-1, keepdim=True) + 1e-20)
+        keep = F.relu(1.0 - h * mu * lam / (mass * speed))
+        return torch.where(touch, v - (1.0 - keep) * v_t, v)
+
+    def _smooth_floor_friction_force(self, v: torch.Tensor, F_fl: torch.Tensor, mu: torch.Tensor) -> torch.Tensor:
+        """Explicit smoothed Coulomb force -mu lambda_n v_t / sqrt(|v_t|^2 + eps^2) = -dR/dv of
+        R = mu lambda_n sqrt(|v_t|^2 + eps^2). Comparison variant: creeps below ~eps, needs small steps."""
+        lam, touch, v_t = self._floor_tangent(v, F_fl)
+        f = -mu * lam * v_t / torch.sqrt((v_t * v_t).sum(-1, keepdim=True) + self.friction_eps ** 2)
+        return torch.where(touch, f, torch.zeros_like(f))
+
     def _single_step(
         self,
         x: torch.Tensor,
