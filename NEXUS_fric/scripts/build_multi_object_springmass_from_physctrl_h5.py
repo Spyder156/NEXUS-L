@@ -593,6 +593,9 @@ def compute_forces(x: Array, v: Array, t_frame: int, object_id: Array, edges: Ar
                 F[ii] += f; F[jj] -= f
                 pair_contacts += 1; pair_max_pen = max(pair_max_pen, float(delta))
     floor_max_pen = 0.0; floor_contacts = 0
+    # floor_fn: (N,) magnitude of the floor's normal push on each particle this substep (penalty + normal
+    # damping), >= 0, along +y (floor normal). 0 = not touching. Consumed by apply_floor_friction.
+    floor_fn = np.zeros((n,), dtype=np.float32)
     if str(args.floor_mode) != "none":
         y_gap = x[:, 1] - float(args.floor_height)
         delta = float(args.particle_radius) * float(args.floor_contact_margin_factor) - y_gap
@@ -604,14 +607,33 @@ def compute_forces(x: Array, v: Array, t_frame: int, object_id: Array, edges: Ar
                 if v[ii, 1] < 0:
                     fmag += -c_floor * float(v[ii, 1])
                 F[ii, 1] += fmag
+                floor_fn[ii] = fmag
             floor_contacts = int(active.size); floor_max_pen = float(np.max(delta[active]))
     if float(args.sim_force_clip) > 0:
         norm = np.linalg.norm(F, axis=1, keepdims=True) + 1e-12
         F = F * np.minimum(1.0, float(args.sim_force_clip) / norm)
-    return F.astype(np.float32), {"pair_contacts": float(pair_contacts), "pair_max_pen": pair_max_pen, "floor_contacts": float(floor_contacts), "floor_max_pen": floor_max_pen}
+    return F.astype(np.float32), {"pair_contacts": float(pair_contacts), "pair_max_pen": pair_max_pen, "floor_contacts": float(floor_contacts), "floor_max_pen": floor_max_pen, "floor_fn": floor_fn}
 
 
-def simulate(x0: Array, v0: Array, object_id: Array, edges: Array, rest: Array, edge_oid: Array, k_values: Array, extra_force: Array, gravity: Array, args: argparse.Namespace) -> Tuple[Array, Array, Dict[str, object]]:
+def apply_floor_friction(v: Array, floor_fn: Array, mu: float, h: float) -> Array:
+    """Coulomb floor friction, applied as the implicit (proximal) step of the dissipation
+    D(v_t) = mu * lambda_n * |v_t|, i.e. argmin_v 1/2 m |v - v*|^2 + h D(v) with mass m = 1:
+        v_t <- v_t * max(0, 1 - h * mu * lambda_n / |v_t|)
+    Sticks exactly (v_t = 0) when the friction impulse can stop the slide, else removes h*mu*lambda_n
+    of tangential speed. Never adds energy. Floor normal is +y, so v_t = (v_x, v_z).
+    v: (N, 3) velocity after this substep's force update; floor_fn: (N,) normal force magnitude >= 0."""
+    vt = v[:, [0, 2]]
+    speed = np.linalg.norm(vt, axis=1)
+    touch = floor_fn > 0
+    scale = np.ones_like(speed)
+    scale[touch] = np.maximum(0.0, 1.0 - h * float(mu) * floor_fn[touch] / np.maximum(speed[touch], 1e-12))
+    out = v.copy()
+    out[:, 0] *= scale; out[:, 2] *= scale
+    return out
+
+
+def simulate(x0: Array, v0: Array, object_id: Array, edges: Array, rest: Array, edge_oid: Array, k_values: Array, extra_force: Array, gravity: Array, args: argparse.Namespace, floor_mu: float = 0.0) -> Tuple[Array, Array, Dict[str, object]]:
+    # floor_mu: Coulomb coefficient object-floor (0 = frictionless = original simulator, bit-identical)
     T = int(args.T); dt = float(args.dt); sub = max(1, int(args.substeps)); h = dt / sub
     x = x0.copy().astype(np.float32); v = v0.copy().astype(np.float32)
     pos = np.zeros((T, x.shape[0], 3), dtype=np.float32)
@@ -635,6 +657,8 @@ def simulate(x0: Array, v0: Array, object_id: Array, edges: Array, rest: Array, 
                 an = np.linalg.norm(a, axis=1, keepdims=True) + 1e-12
                 a = a * np.minimum(1.0, float(args.sim_acc_clip) / an)
             v = v + h * a
+            if floor_mu > 0:
+                v = apply_floor_friction(v, d["floor_fn"], floor_mu, h)
             x = x + h * v
     vel = np.zeros_like(pos)
     if T > 1:
