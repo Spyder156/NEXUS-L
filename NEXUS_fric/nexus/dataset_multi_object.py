@@ -765,6 +765,8 @@ class MultiObjectDataset(Dataset):
         types = _torch_i64(info.types); object_id = _torch_i64(info.object_id)
         k_values = self._k_values_for_episode(fi, info, ep)
         ei, rest, coef, edge_oid = self._struct_graph(fi, info, ep, x_init_np, k_values)
+        floor_mu_arr = self._get_array(fi, "floor_mu")  # per-episode object-floor Coulomb coefficient; absent = 0 (frictionless data)
+        floor_mu = _scalar_float(_episode_value(floor_mu_arr, ep, info.n_ep, 0.0), 0.0)
         floor_height_arr = self._get_array(fi, "floor_height"); gravity_arr = self._get_array(fi, "gravity"); gravity_on_arr = self._get_array(fi, "gravity_on"); vol_arr = self._get_array(fi, "vol")
         fh = _scalar_float(_episode_value(floor_height_arr, ep, info.n_ep, 0.0), 0.0)
         gravity = np.asarray(_episode_value(gravity_arr, ep, info.n_ep, np.zeros(3, dtype=np.float32)), dtype=np.float32).reshape(-1)
@@ -807,6 +809,7 @@ class MultiObjectDataset(Dataset):
             "x_init": _torch_f32(x_init_np), "types": types, "object_id": object_id,
             "edge_index_struct": ei.clone(), "rest_lengths": rest.clone(), "edge_coef_k1": coef.clone(), "edge_object_id": edge_oid.clone(),
             "dt": torch.tensor(float(info.dt), dtype=torch.float32), "k_values": _torch_f32(k_values), "k_triplet": _torch_f32(k_values), "k_pair": _torch_f32(k_values), "k": _torch_f32(k_values), "E": _torch_f32(k_values), "k_mean": torch.tensor(float(np.mean(k_values)), dtype=torch.float32),
+            "floor_mu": torch.tensor(float(floor_mu), dtype=torch.float32),
             "floor_height": torch.tensor(float(fh), dtype=torch.float32), "particle_radius": torch.tensor(float(info.particle_radius), dtype=torch.float32), "vol": _torch_f32(vol), "gravity": _torch_f32(gravity), "gravity_on": torch.tensor(float(gravity_on), dtype=torch.float32),
             "extra_force": _torch_f32(f0["extra_force"]), "extra_mask": _torch_f32(f0["extra_mask"]), "gravity_force": _torch_f32(f0["gravity_force"]), "gravity_mask": _torch_f32(f0["gravity_mask"]), "total_force": _torch_f32(f0["total_force"]), "total_mask": _torch_f32(f0["total_mask"]), "ext_force": _torch_f32(f0["ext_force"]), "ext_mask": _torch_f32(f0["ext_mask"]),
             "rollout_extra_force": stack("extra_force"), "rollout_extra_mask": stack("extra_mask"), "rollout_gravity_force": stack("gravity_force"), "rollout_gravity_mask": stack("gravity_mask"), "rollout_total_force": stack("total_force"), "rollout_total_mask": stack("total_mask"), "rollout_ext_force": stack("ext_force"), "rollout_ext_mask": stack("ext_mask"),
