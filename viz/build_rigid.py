@@ -18,7 +18,7 @@ helpers = helpers.replace("const fps = 24 * (o.speed || 1);", "const fps = (o.fp
 helpers = helpers.replace("clock.textContent = `t = ${(f / 24).toFixed(2)} s`;", "clock.textContent = `t = ${(f / (o.fps || 24)).toFixed(2)} s`;")
 assert "o.fps || 24" in helpers
 page = ("<title>NEXUS-L Results</title>\n" + head + extra_css + (here / "rigid_body.html").read_text()
-        + "\n<script>\nconst D = " + (here / "rigid_data.json").read_text() + ";\n" + helpers
+        + "\n<script>\nconst D = " + (here / "rigid_data.json").read_text() + ";\nconst LD = " + (here / "learned_data.json").read_text() + ";\n" + helpers
         + (here / "rigid_script.js").read_text() + "\n</script>\n")
 (here / "nexus_l_results.html").write_text(page)
 print("ok", len(page))
