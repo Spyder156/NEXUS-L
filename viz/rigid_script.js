@@ -139,75 +139,112 @@ function alpha(col, a) { return `color-mix(in srgb, ${col} ${Math.round(a * 100)
   rowsT.forEach(r => { const tr = document.createElement("tr"); r.forEach(c => { const td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }); tb.appendChild(tr); });
 })();
 
-/* ================================================================== PART C: MuJoCo */
+/* ================================================================== PART C: learned contact part */
+function hbars(svg, o) {
+  /* horizontal grouped bars: o.cats [label], o.series [{name, color, vals}], o.max, o.note(i) -> text */
+  const W = 420, rowH = o.series.length * 16 + 18, top = 8, left = o.left || 150, H = top + o.cats.length * rowH + 30;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.replaceChildren();
+  const X = lin(0, o.max, left, W - 56), g = el("g", {}, svg);
+  o.ticks.forEach(v => { el("line", { x1: X(v), x2: X(v), y1: top, y2: H - 26, stroke: "var(--hair)" }, g); txt(g, X(v), H - 12, v, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 }); });
+  txt(g, (left + W - 56) / 2, H - 0, o.unit, { "text-anchor": "middle", fill: "var(--ink-2)", "font-size": 11.5 });
+  o.cats.forEach((c, i) => {
+    const y0 = top + i * rowH;
+    c.split("\n").forEach((line, k) => txt(g, left - 8, y0 + 14 + k * 13, line, { "text-anchor": "end", fill: k ? "var(--muted)" : "var(--ink-2)", "font-size": k ? 11 : 12 }));
+    o.series.forEach((sr, j) => {
+      const v = sr.vals[i], y = y0 + 4 + j * 16;
+      el("path", { d: `M${X(0)} ${y} H${Math.max(X(0) + 1, X(v) - 3)} q3 0 3 3 v6 q0 3 -3 3 H${X(0)} z`, fill: sr.color }, g);
+      txt(g, X(v) + 4, y + 10, v.toFixed(1), { fill: "var(--ink)", "font-size": 11, "font-family": "var(--f-mono)" });
+    });
+    if (o.note) { const t = o.note(i); if (t) txt(g, W - 2, y0 + 14, t, { "text-anchor": "end", fill: "var(--ink)", "font-size": 11.5, "font-weight": 600 }); }
+  });
+}
 (function () {
-  const M = D.mj, C = ser();
-  let cur = 0, player;
-  const foot = (cx, cz, yawDeg, hx, hz) => {
-    const t = yawDeg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
-    return [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([a, b]) => [cx + a * c + b * s, -(cz - a * s + b * c)]);
+  const C = ser(), Lc = C.a, Zc = C.b;
+  const sp = LD.splits, keys = ["test_same", "test_scene", "test_shape", "test_mu"];
+  const labs = ["Same mix\ntrained-on mix", "Drops\nunseen scene type", "Capsules\nunseen shape", "μ 0.7–0.9\nunseen range"];
+  const pct = (z, l) => `${l < z ? "−" : "+"}${Math.abs(100 * (l / z - 1)).toFixed(0)}%`;
+  const zv = keys.map(k => sp[k].zero[1]), lv = keys.map(k => sp[k].learned[1]);
+  hbars(document.getElementById("c-split"), { cats: labs, series: [{ name: "physics alone", color: Zc, vals: zv }, { name: "learned", color: Lc, vals: lv }],
+    max: 40, ticks: [0, 10, 20, 30, 40], unit: "error after 1 s (mm)", note: i => pct(zv[i], lv[i]) });
+  const lg = [{ color: Lc, label: "learned contact part" }, { color: Zc, label: "physics alone (zero-shot)" }];
+  legend("c-split-legend", lg);
+  const bd = LD.breakdown;
+  hbars(document.getElementById("c-break"), { cats: bd.map(r => `${r.scene} · ${r.shape}\n${r.n} episodes${r.scene === "push" && r.shape === "sphere" ? ", never trained" : ""}`),
+    series: [{ name: "physics alone", color: Zc, vals: bd.map(r => r.zero) }, { name: "learned", color: Lc, vals: bd.map(r => r.learned) }],
+    max: 70, ticks: [0, 20, 40, 60], unit: "object A error after 1 s (mm)", note: i => pct(bd[i].zero, bd[i].learned) });
+  legend("c-break-legend", lg);
+  const cv = LD.curves, its = cv.seed0.it;
+  lineChart(document.getElementById("c-curve"), {
+    w: 420, h: 290, margin: { l: 52 }, x: [0, 1550], y: [25, 36], yTicks: [26, 28, 30, 32, 34, 36], xTicks: [0, 400, 900, 1500], xLabel: "training step", yLabel: "error after 1 s (mm)", base: 25,
+    series: [{ xs: [0, 1550], ys: [cv.seed0.zero24, cv.seed0.zero24], color: Zc, dash: true }, { xs: its, ys: cv.seed0.val24, color: Lc }, { kind: "dots", xs: its, ys: cv.seed0.val24, color: Lc, r: 4 },
+             { xs: its, ys: cv.seed1.val24, color: C.c }, { kind: "dots", xs: its, ys: cv.seed1.val24, color: C.c, r: 4 }],
+    before: (g, X, Y) => [400, 900].forEach(v => el("line", { x1: X(v), x2: X(v), y1: Y(25), y2: Y(36), stroke: "var(--axis)", "stroke-dasharray": "3 4" }, g)),
+    hover: xv => { const i = its.reduce((b, v, j) => Math.abs(v - xv) < Math.abs(its[b] - xv) ? j : b, 0); return { x: its[i], head: `step ${its[i]}`, rows: [{ color: Lc, value: cv.seed0.val24[i].toFixed(1) + " mm", label: "seed 0" }, { color: C.c, value: cv.seed1.val24[i].toFixed(1) + " mm", label: "seed 1" }, { color: Zc, dash: true, value: cv.seed0.zero24.toFixed(1) + " mm", label: "physics alone" }] }; },
+  });
+  legend("c-curve-legend", [{ color: Lc, label: "seed 0" }, { color: C.c, label: "seed 1" }, { color: Zc, kind: "dash", label: "physics alone" }]);
+  const pb = LD.push_box_err, ts = pb.zero.map((_, i) => i / 24);
+  setText("[data-pb-n]", pb.n);
+  const mx = Math.ceil(Math.max(...pb.zero) / 50) * 50;
+  lineChart(document.getElementById("c-time"), {
+    w: 420, h: 290, margin: { l: 52 }, x: [0, 2], y: [0, mx], yTicks: [0, mx / 3, 2 * mx / 3, mx].map(Math.round), xTicks: [0, 0.5, 1, 1.5, 2], xFmt: v => v + " s", xLabel: "time", yLabel: "object A error (mm)", base: 0,
+    series: [{ xs: ts, ys: pb.zero, color: Zc }, { xs: ts, ys: pb.learned, color: Lc }],
+    before: (g, X, Y) => { el("line", { x1: X(1.5), x2: X(1.5), y1: Y(0), y2: Y(mx), stroke: "var(--axis)", "stroke-dasharray": "4 4" }, g); txt(g, X(1.5) + 4, Y(mx * 0.06), "push ends", { fill: "var(--ink-2)", "font-size": 11.5 }); },
+    hover: xv => { const i = Math.max(0, Math.min(ts.length - 1, Math.round(xv * 24))); return { x: ts[i], head: `t = ${ts[i].toFixed(2)} s`, rows: [{ color: Lc, value: pb.learned[i].toFixed(1) + " mm", label: "learned" }, { color: Zc, value: pb.zero[i].toFixed(1) + " mm", label: "physics alone" }] }; },
+  });
+  legend("c-time-legend", lg);
+
+  /* top-view animation */
+  const A = LD.anim; let cur = 0;
+  const shapeAt = (kind, size, cx, cz, yawDeg) => {
+    if (kind === 1) return { circle: [cx, -cz, size[0]] };
+    const t = yawDeg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), hx = size[0], hz = size[2];
+    return { poly: [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([a, b]) => [cx + a * c + b * s, -(cz - a * s + b * c)]) };
+  };
+  const drawShape = (ctx, P, sh, fill, stroke, lw, dash) => {
+    if (sh.poly) return poly(ctx, P, sh.poly, fill, stroke, lw, dash);
+    const [x, y, r] = sh.circle, [u, v] = P(x, y);
+    ctx.beginPath(); ctx.arc(u, v, r * P.s, 0, 7); if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.setLineDash(dash || []); ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]); }
   };
   function bounds(ep) {
     let xs = [], zs = [];
-    const add = arr => arr.forEach(fr => fr.forEach((b, k) => { if (k === 0 || ep.with_b) { xs.push(b[0]); zs.push(-b[1]); } }));
-    add(ep.truth); add(ep.grid); add(ep.corner);
+    ["truth", "zero", "learned"].forEach(k => ep[k].forEach(fr => fr.forEach((b, j) => { if (j === 0 || ep.with_b) { xs.push(b[0]); zs.push(-b[1]); } })));
     ep.finger.forEach(p => { xs.push(p[0]); zs.push(-p[1]); });
-    const m = 0.14;
-    return [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m];
+    const m = 0.12; return [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m];
   }
   const pick = document.getElementById("mj-pick");
-  M.episodes.forEach((ep, i) => {
+  A.forEach((ep, i) => {
     const b = document.createElement("button"); b.type = "button"; b.id = "mj-ep-" + i;
-    b.textContent = `ep ${i + 1} · μ ${ep.mu.toFixed(2)}${ep.with_b ? " · B" : ""}`;
+    b.textContent = `ep ${i + 1} · μ ${ep.mu.toFixed(2)}${ep.with_b ? " · B in the way" : ""}`;
     b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
     b.addEventListener("click", () => { cur = i; pick.querySelectorAll("button").forEach((x, j) => x.setAttribute("aria-pressed", j === i ? "true" : "false")); });
     pick.appendChild(b);
   });
   makePlayer("mj-sim", "mj-player", {
-    n: M.episodes[0].truth.length, aspect: 0.62, fps: M.fps,
+    n: A[0].truth.length, aspect: 0.62, fps: 24,
     draw: (ctx, f, w, h) => {
-      const ep = M.episodes[cur], box = bounds(ep);
-      const P = view(w, h, box);
+      const ep = A[cur], P = view(w, h, bounds(ep));
       ctx.fillStyle = css("--soft"); ctx.fillRect(0, 0, w, h);
-      const models = [["truth", null, css("--ball-b-edge")], ["grid", C.a, C.a], ["corner", C.b, C.b]];
-      models.forEach(([key, , col]) => {
-        [0, 1].forEach(k => {
-          if (k === 1 && !ep.with_b) return;
-          ctx.strokeStyle = alpha(col, 0.45); ctx.lineWidth = 1.2; ctx.beginPath();
-          for (let i = 0; i <= f; i++) { const [u, v] = P(ep[key][i][k][0], -ep[key][i][k][1]); i ? ctx.lineTo(u, v) : ctx.moveTo(u, v); }
-          ctx.stroke();
-        });
-      });
-      [0, 1].forEach(k => {
-        if (k === 1 && !ep.with_b) return;
-        const [hx, hz] = ep.half[k];
-        const tb = ep.truth[f][k];
-        poly(ctx, P, foot(tb[0], tb[1], tb[2], hx, hz), alpha(css("--ball-b"), 0.75), css("--ball-b-edge"), 1.2);
-        const [lu, lv] = P(tb[0], -tb[1]); ctx.font = "600 13px " + css("--f-body"); ctx.fillStyle = css("--ink"); ctx.textAlign = "center"; ctx.fillText(k ? "B" : "A", lu, lv + 4);
-        const g = ep.grid[f][k], c = ep.corner[f][k];
-        poly(ctx, P, foot(g[0], g[1], g[2], hx, hz), null, C.a, 2.2);
-        poly(ctx, P, foot(c[0], c[1], c[2], hx, hz), null, C.b, 2.2, [6, 4]);
+      [["truth", css("--ball-b-edge")], ["zero", Zc], ["learned", Lc]].forEach(([k, col]) => [0, 1].forEach(j => {
+        if (j === 1 && !ep.with_b) return;
+        ctx.strokeStyle = alpha(col, 0.45); ctx.lineWidth = 1.2; ctx.beginPath();
+        for (let i = 0; i <= f; i++) { const [u, v] = P(ep[k][i][j][0], -ep[k][i][j][1]); i ? ctx.lineTo(u, v) : ctx.moveTo(u, v); }
+        ctx.stroke();
+      }));
+      [0, 1].forEach(j => {
+        if (j === 1 && !ep.with_b) return;
+        const t = ep.truth[f][j], z = ep.zero[f][j], l = ep.learned[f][j];
+        drawShape(ctx, P, shapeAt(ep.kind[j], ep.size[j], t[0], t[1], t[2]), alpha(css("--ball-b"), 0.75), css("--ball-b-edge"), 1.2);
+        drawShape(ctx, P, shapeAt(ep.kind[j], ep.size[j], z[0], z[1], z[2]), null, Zc, 2.2, [6, 4]);
+        drawShape(ctx, P, shapeAt(ep.kind[j], ep.size[j], l[0], l[1], l[2]), null, Lc, 2.4);
+        const [lu, lv] = P(t[0], -t[1]); ctx.font = "600 13px " + css("--f-body"); ctx.fillStyle = css("--ink"); ctx.textAlign = "center"; ctx.fillText(j ? "B" : "A", lu, lv + 4);
       });
       const [fu, fv] = P(ep.finger[f][0], -ep.finger[f][1]);
       ctx.beginPath(); ctx.arc(fu, fv, Math.max(4, 0.01 * P.s), 0, 7); ctx.fillStyle = css("--ink"); ctx.fill();
-      const eA = (key) => { const a = ep[key][f][0], t = ep.truth[f][0]; return [Math.hypot(a[0] - t[0], a[1] - t[1]) * 1000, Math.abs(((a[2] - t[2] + 540) % 360) - 180)]; };
-      const [pg, yg] = eA("grid"), [pc, yc] = eA("corner");
+      const err = k => { const a = ep[k][f][0], t = ep.truth[f][0]; return [Math.hypot(a[0] - t[0], a[1] - t[1]) * 1000, Math.abs(((a[2] - t[2] + 540) % 360) - 180)]; };
+      const [pl, yl] = err("learned"), [pz, yz] = err("zero");
       ctx.font = "500 12.5px " + css("--f-mono"); ctx.textAlign = "left"; ctx.fillStyle = css("--ink-2");
-      ctx.fillText(`box A error · face grid ${pg.toFixed(0)} mm ${yg.toFixed(0)}° · corners ${pc.toFixed(0)} mm ${yc.toFixed(0)}°`, 10, h - 10);
+      ctx.fillText(`box A off MuJoCo by · learned ${pl.toFixed(0)} mm ${yl.toFixed(0)}° · physics alone ${pz.toFixed(0)} mm ${yz.toFixed(0)}°`, 10, h - 10);
     },
   });
-  const ts = M.err.grid.pos.map((_, i) => i / M.fps);
-  const errChart = (id, key, yMax, unit) => lineChart(document.getElementById(id), {
-    w: 420, h: 280, margin: { l: 52 }, x: [0, 2], y: [0, yMax], yTicks: [0, yMax / 4, yMax / 2, 3 * yMax / 4, yMax].map(v => Math.round(v)), xTicks: [0, 0.5, 1, 1.5, 2], xFmt: v => v + " s",
-    xLabel: "time", yLabel: unit, base: 0,
-    series: [{ xs: ts, ys: M.err.grid[key], color: C.a }, { xs: ts, ys: M.err.corner[key], color: C.b }],
-    before: (g, X, Y) => { el("line", { x1: X(1.5), x2: X(1.5), y1: Y(0), y2: Y(yMax), stroke: "var(--axis)", "stroke-dasharray": "4 4" }, g); txt(g, X(1.5) + 4, Y(yMax * 0.06), "push ends", { fill: "var(--ink-2)", "font-size": 11.5 }); },
-    hover: xv => { const i = Math.max(0, Math.min(ts.length - 1, Math.round(xv * M.fps))); return { x: ts[i], head: `t = ${ts[i].toFixed(2)} s`, rows: [{ color: C.a, value: M.err.grid[key][i].toFixed(1), label: "face grid" }, { color: C.b, value: M.err.corner[key][i].toFixed(1), label: "corners" }] }; },
-  });
-  const maxP = Math.ceil(Math.max(...M.err.grid.pos, ...M.err.corner.pos) / 20) * 20;
-  const maxY = Math.ceil(Math.max(...M.err.grid.yaw, ...M.err.corner.yaw) / 8) * 8;
-  errChart("mj-pos", "pos", maxP, "position error (mm)");
-  errChart("mj-yaw", "yaw", maxY, "turn error (degrees)");
-  const lg = [{ color: C.a, label: "ours, face-grid contacts" }, { color: C.b, label: "ours, corner contacts" }];
-  legend("mj-pos-legend", lg); legend("mj-yaw-legend", lg);
 })();
