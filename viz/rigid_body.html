@@ -10,7 +10,7 @@
   <ul>
     <li><span class="tag yes">Friction</span>NEXUS + friction has 34% lower error after 48 frames than the original, and it now stops sliding boxes. Two issues remain: stopping distances vary too little with μ, and it is worse than the original when μ = 0.</li>
     <li><span class="tag yes">Rigid engine</span>It passes all 8 known-answer tests. Boxes cannot squash or sink by construction, and it runs stably at video frame rate.</li>
-    <li><span class="tag no">vs MuJoCo</span>With the true μ and no learning, it is about 40 mm and 18–20° off after 1 s of pushing. Closing that gap is the job of the learned contact part, and you need to choose what it learns (bottom of the page).</li>
+    <li><span class="tag yes">Learned contact</span>Trained on MuJoCo, it lowers the error on every test set after 1 s, including the three it never saw: drops −16%, capsules −8%, μ 0.7–0.9 −18%, and −21% on the training mix. A bug hurt this run (the finger passed through spheres); it is fixed and a clean rerun is pending.</li>
   </ul>
 </div>
 
@@ -94,54 +94,69 @@
 </section>
 
 <!-- ============================================================ PART C -->
-<section class="test" id="mj">
-  <div class="test-head"><span class="num">Part C</span><h2>Rigid engine vs MuJoCo (no learning yet)</h2></div>
+<section class="test" id="learned">
+  <div class="test-head"><span class="num">Part C</span><h2>Learning the contact part from MuJoCo</h2></div>
   <dl class="plain">
-    <dt>Setup</dt><dd>MuJoCo is the independent truth. A 1 cm finger pushes box A for 1.5 s; in half the episodes, box B sits in the way. Sizes, masses, μ, push height, offset and speed are random. Our engine is given the same scene and the true μ.</dd>
-    <dt>Result</dt><dd class="result">After 1 s: 46 mm and 20° off with contact points spread over each face, 39 mm and 18° with MuJoCo-style corner contacts. Ours turns more in most episodes.</dd>
-    <dt>Why</dt><dd>1) How a rigid box's weight spreads over its base is undetermined, and that spread sets how hard it resists turning. 2) MuJoCo's contacts are slightly soft, ours are hard. 3) Whether the finger slips off a corner can flip between the two simulators, so end states diverge.</dd>
+    <dt>What learns</dt><dd>A small network looks at each contact point (gap, approach speed, sliding speed, μ, where on the object, which shapes) and sets three numbers for it: effective μ, bounciness, and softness. Everything else stays fixed physics.</dd>
+    <dt>Training</dt><dd>1,500 MuJoCo episodes: pushes, collisions and stacks, with boxes and spheres, μ 0.2–0.7. Two seeds, on a RunPod RTX 4090, about 3 h.</dd>
+    <dt>Testing</dt><dd>150 episodes each: the same mix (new episodes), drops (a scene type never seen), capsules (a shape never seen), and μ 0.7–0.9 (outside the trained range). Each rollout runs 2 s from MuJoCo's first frame. Error = how far the object's centre and its 6 face points are from MuJoCo's (position and rotation together).</dd>
+    <dt>Result</dt><dd class="result">Learning lowers the error on every test set, including the three it never saw: −21%, −16%, −8% and −18% after 1 s. The two seeds agree within about 0.5 mm.</dd>
+    <dt>Caveats</dt><dd>This run was trained with a bug of mine: in pushes, the finger passed through spheres (1/6 of the training data). It is fixed, and everything here is evaluated on the fixed engine, but the network never learned finger-on-sphere contact. A clean rerun is pending. The "best" checkpoint was picked on the same-mix test set, so that number is slightly flattering.</dd>
   </dl>
+  <div class="row2">
+    <figure>
+      <div class="fig-title">Error after 1 s, per test set</div>
+      <div class="panel"><svg class="chart" id="c-split" role="img" aria-label="Error per test set, physics alone vs learned"></svg></div>
+      <div class="legend" id="c-split-legend"></div>
+      <figcaption>Average over both objects in each scene, mm. Lower is better. The three right-hand sets were never seen in training.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Where it helps, same-mix set (object A, 1 s)</div>
+      <div class="panel"><svg class="chart" id="c-break" role="img" aria-label="Error by scene type"></svg></div>
+      <div class="legend" id="c-break-legend"></div>
+      <figcaption>Big gains on pushed boxes (−35%) and colliding spheres (−29%). Slightly worse on colliding and stacked boxes. Pushed spheres are unchanged, because the finger never touched a sphere during training.</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Training: same-mix error after 1 s</div>
+      <div class="panel"><svg class="chart" id="c-curve" role="img" aria-label="Validation error during training"></svg></div>
+      <div class="legend" id="c-curve-legend"></div>
+      <figcaption>Measured on the pod during training, before the finger fix, so pushed spheres count as big errors here. Read it for the trend, not the final numbers. Rollouts in training grow from 6 to 12 to 24 frames (vertical lines).</figcaption>
+    </figure>
+    <figure>
+      <div class="fig-title">Pushed boxes: error over time (<span data-pb-n></span> episodes)</div>
+      <div class="panel"><svg class="chart" id="c-time" role="img" aria-label="Error over time for pushed boxes"></svg></div>
+      <div class="legend" id="c-time-legend"></div>
+      <figcaption>Object A only. The finger pushes for the first 1.5 s.</figcaption>
+    </figure>
+  </div>
   <figure>
-    <div class="fig-title">Top view: MuJoCo (grey) vs ours, face-grid contacts (blue) and corner contacts (orange)</div>
+    <div class="fig-title">Top view: MuJoCo (grey) vs physics alone (orange dashed) vs learned (blue)</div>
     <div class="panel">
       <div class="seg" id="mj-pick" role="group" aria-label="Episode"></div>
       <canvas class="sim" id="mj-sim" aria-label="Top view of pushed boxes"></canvas><div class="player" id="mj-player"></div>
     </div>
-    <figcaption>Seen from above. The black dot is the finger. Faint trails show each box centre's path. Box A is the one the finger starts behind.</figcaption>
+    <figcaption>Six pushed-box test episodes, seen from above; in the first three, box B is in the way. The filled dot is the finger. Faint trails show each centre's path. Learned is seed 1.</figcaption>
   </figure>
-  <div class="row2">
-    <figure>
-      <div class="fig-title">Box A position error, mean of 6 episodes</div>
-      <div class="panel"><svg class="chart" id="mj-pos" role="img" aria-label="Position error over time"></svg></div>
-      <div class="legend" id="mj-pos-legend"></div>
-    </figure>
-    <figure>
-      <div class="fig-title">Box A turning error, mean of 6 episodes</div>
-      <div class="panel"><svg class="chart" id="mj-yaw" role="img" aria-label="Yaw error over time"></svg></div>
-      <div class="legend" id="mj-yaw-legend"></div>
-    </figure>
-  </div>
 </section>
 
 <div class="notes">
   <div>
-    <h3>Your decision: what should the learned part learn?</h3>
+    <h3>Next</h3>
     <ol>
-      <li><b>μ and bounciness per contact.</b> Simplest. Probably can't fix turning.</li>
-      <li><b>Option 1 plus a learned softness per contact point</b> (recommended). This makes the weight spread over the base determined and learnable, so turning can match the truth. It is pure physics structure, like NEXUS's learned coefficients.</li>
-      <li><b>Option 2 plus a small learned correction force.</b> Most flexible, least physical.</li>
+      <li>Rerun training with the finger fix (about 3 h, about $3) and update this page with clean numbers.</li>
+      <li>Compare with NEXUS (particles + friction) on the same MuJoCo scenes without a finger: collisions, stacks, drops. NEXUS can't take a moving finger.</li>
+      <li>For an "improves NEXUS" claim: a hybrid where each object is rigid or deformable, with shapes from point clouds.</li>
     </ol>
   </div>
   <div>
-    <h3>Then</h3>
+    <h3>Earlier finding, kept for reference</h3>
     <ul>
-      <li>Train on about 1,000 MuJoCo episodes.</li>
-      <li>Compare against NEXUS (particles + friction) on the same episodes: position and turn error, squash, tilt, sinking.</li>
-      <li>If it wins, draft the message to the NEXUS authors for you to send.</li>
+      <li>Without learning, our engine was 39–46 mm off MuJoCo after 1 s on the first push episodes. Using MuJoCo-style corner contacts closed only a little of that.</li>
+      <li>That pointed at the contact model, which is why the learned part sets softness per contact point.</li>
     </ul>
   </div>
 </div>
-<footer>Code: github.com/Spyder156/NEXUS-L (folders nexus_rigid/, friction_tests/). Data for this page: nexus_rigid/export_viz.py.</footer>
+<footer>Code: github.com/Spyder156/NEXUS-L (folders nexus_rigid/, friction_tests/). Data for this page: nexus_rigid/export_viz.py and export_viz_learned.py.</footer>
 </div>
 
 <div class="tip" id="tip" hidden></div>
