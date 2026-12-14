@@ -130,8 +130,9 @@ class Batch:
                         continue
                     if kb == SPHERE and ka != SPHERE:
                         continue                                       # the sphere's own probe covers it
-                    if ka == SPHERE and kb == SPHERE and a > b and b != 4 * s:
-                        continue                                       # one direction is exact
+                    if ka == SPHERE and kb == SPHERE and a > b and a != 4 * s + 3:
+                        continue                                       # one direction is exact (the finger is
+                                                                       # never a target, so it always keeps its own)
                     if a == 4 * s + 3 and b == 4 * s:
                         continue                                       # finger never touches the floor
                     rows_p.append(probe_idx[a]); rows_b.append(torch.full((len(probe_idx[a]),), b))
