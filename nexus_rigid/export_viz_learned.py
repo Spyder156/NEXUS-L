@@ -1,5 +1,5 @@
 """Export Part C of the results page: the learned contact part vs physics alone (zero-shot) vs MuJoCo.
-Uses run 1 heads (pod1_20261214, trained before the finger-sphere fix) evaluated on the FIXED engine.
+Uses run 2 heads (pod2_20261215, trained and evaluated on the fixed engine).
 Output: ../viz/learned_data.json. Errors: marker distance (position + rotation), mm.
 """
 import json
@@ -15,7 +15,7 @@ from train_rigid import ContactHead, evaluate
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DATA = "/media/raghav/HardDrive1/NEXUS_Friction/mj_scenes"
-RUN = pathlib.Path("/media/raghav/HardDrive1/NEXUS_Friction/rigid_runs/pod1_20261214/runs")
+RUN = pathlib.Path("/media/raghav/HardDrive1/NEXUS_Friction/rigid_runs/pod2_20261215/runs")
 dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 heads = {}
 for s in (0, 1):
