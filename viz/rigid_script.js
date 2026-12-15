@@ -174,11 +174,14 @@ function hbars(svg, o) {
     max: 70, ticks: [0, 20, 40, 60], unit: "object A error after 1 s (mm)", note: i => pct(bd[i].zero, bd[i].learned) });
   legend("c-break-legend", lg);
   const cv = LD.curves, its = cv.seed0.it;
+  const allc = cv.seed0.val24.concat(cv.seed1.val24, [cv.seed0.zero24]);
+  const cy0 = Math.floor(Math.min(...allc)) - 1, cy1 = Math.ceil(Math.max(...allc)) + 1;
+  const cTicks = []; for (let v = Math.ceil(cy0); v <= cy1; v += Math.max(1, Math.round((cy1 - cy0) / 5))) cTicks.push(v);
   lineChart(document.getElementById("c-curve"), {
-    w: 420, h: 290, margin: { l: 52 }, x: [0, 1550], y: [25, 36], yTicks: [26, 28, 30, 32, 34, 36], xTicks: [0, 400, 900, 1500], xLabel: "training step", yLabel: "error after 1 s (mm)", base: 25,
+    w: 420, h: 290, margin: { l: 52 }, x: [0, 1550], y: [cy0, cy1], yTicks: cTicks, xTicks: [0, 400, 900, 1500], xLabel: "training step", yLabel: "error after 1 s (mm)", base: cy0,
     series: [{ xs: [0, 1550], ys: [cv.seed0.zero24, cv.seed0.zero24], color: Zc, dash: true }, { xs: its, ys: cv.seed0.val24, color: Lc }, { kind: "dots", xs: its, ys: cv.seed0.val24, color: Lc, r: 4 },
              { xs: its, ys: cv.seed1.val24, color: C.c }, { kind: "dots", xs: its, ys: cv.seed1.val24, color: C.c, r: 4 }],
-    before: (g, X, Y) => [400, 900].forEach(v => el("line", { x1: X(v), x2: X(v), y1: Y(25), y2: Y(36), stroke: "var(--axis)", "stroke-dasharray": "3 4" }, g)),
+    before: (g, X, Y) => [400, 900].forEach(v => el("line", { x1: X(v), x2: X(v), y1: Y(cy0), y2: Y(cy1), stroke: "var(--axis)", "stroke-dasharray": "3 4" }, g)),
     hover: xv => { const i = its.reduce((b, v, j) => Math.abs(v - xv) < Math.abs(its[b] - xv) ? j : b, 0); return { x: its[i], head: `step ${its[i]}`, rows: [{ color: Lc, value: cv.seed0.val24[i].toFixed(1) + " mm", label: "seed 0" }, { color: C.c, value: cv.seed1.val24[i].toFixed(1) + " mm", label: "seed 1" }, { color: Zc, dash: true, value: cv.seed0.zero24.toFixed(1) + " mm", label: "physics alone" }] }; },
   });
   legend("c-curve-legend", [{ color: Lc, label: "seed 0" }, { color: C.c, label: "seed 1" }, { color: Zc, kind: "dash", label: "physics alone" }]);
