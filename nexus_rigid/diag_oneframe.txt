@@ -1,0 +1,7 @@
+one frame (1/24 s) from the true state, 7200 starts x 2 objects
+  how far objects actually move in one frame: mean 5.28 mm (moving ones: 12.43 mm)
+  plain physics  error: all 0.579 mm | moving objects 1.070 mm (90th pct 4.107) | resting 0.220 mm
+  trained head   error: all 0.404 mm | moving objects 0.676 mm (90th pct 2.100) | resting 0.206 mm
+  push     moving objects: plain 2.055 mm, head 0.993 mm, true motion 11.89 mm
+  collide  moving objects: plain 0.381 mm, head 0.376 mm, true motion 14.72 mm
+  stack    moving objects: plain 0.530 mm, head 0.579 mm, true motion 10.84 mm

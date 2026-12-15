@@ -1,0 +1,9 @@
+  gradient fit step 0: mean error over the first second 12.17 mm
+  gradient fit step 20: mean error over the first second 7.95 mm
+  gradient fit step 40: mean error over the first second 6.67 mm
+  gradient fit step 60: mean error over the first second 6.22 mm
+error after 1 s, mean of 150 clips (median):
+  plain physics                                 18.07 mm  (8.47)
+  trained head (one network for all clips)      14.29 mm  (8.30)
+  best of 49 dial settings per clip             12.52 mm  (5.70)
+  9 dials fit per clip by gradient              10.84 mm  (5.36)

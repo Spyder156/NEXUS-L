@@ -1,0 +1,3 @@
+plain physics,  4 steps per frame (step 10.42 ms): error @0.5/1/2 s   6.82  18.07  39.56 mm
+plain physics, 16 steps per frame (step  2.60 ms): error @0.5/1/2 s  88.52  53.34  36.60 mm
+plain physics, 32 steps per frame (step  1.30 ms): error @0.5/1/2 s 273.03 360.10 184.90 mm
