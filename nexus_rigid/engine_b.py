@@ -200,10 +200,12 @@ def step(B: Batch, st, h: float, kin_v, warm=None, params_fn=None, iters: int = 
     ut0 = u0 - un0[:, None] * n
     if params_fn is None:
         mu = B.mu_scene[B.scene_of[a]]; e = torch.zeros_like(gap); soft = torch.zeros_like(gap); soft_t = torch.zeros_like(gap)
+        corr = None
     else:
         out = params_fn(contact_features(B, st, gap, n, un0, ut0.norm(dim=1), active), B, a)
         mu, e, soft = out[:3]
         soft_t = out[3] if len(out) > 3 else torch.zeros_like(gap)    # optional sideways softness (friction gives a little)
+        corr = out[4] if len(out) > 4 else None                         # optional correction (R, 3): fractions of lambda_n
     cnt = torch.zeros(B.n, dtype=B.dtype, device=B.device).index_add_(0, a, act).index_add_(0, b, act)
 
     def k_eff(dvec):
@@ -245,6 +247,13 @@ def step(B: Batch, st, h: float, kin_v, warm=None, params_fn=None, iters: int = 
         P = (ln_new - ln)[:, None] * n + (a1 - lt1)[:, None] * t1 + (a2 - lt2)[:, None] * t2
         ln, lt1, lt2 = ln_new, a1, a2
         v, w = apply(P, v, w)
+    if corr is not None:
+        # learned contact correction: extra impulse = lambda_n * (c_n n + c_t u_hat + c_b (n x u_hat)), u_hat = sliding
+        # direction before the solve (t1 if not sliding). Zero without contact; equal and opposite on the two bodies.
+        sl = ut0.norm(dim=1, keepdim=True)
+        u_hat = torch.where(sl > 1e-4, ut0 / sl.clamp_min(1e-12), t1)
+        dP = ln[:, None] * (corr[:, 0:1] * n + corr[:, 1:2] * u_hat + corr[:, 2:3] * cross(n, u_hat))
+        v, w = apply(dP, v, w)
     x = st["x"] + h * v
     q = quat_mul(quat_exp(h * w), st["q"]); q = q / q.norm(dim=1, keepdim=True)
     return {"x": x, "q": q, "v": v, "w": w}, {"ln": ln, "lt": lt1[:, None] * t1 + lt2[:, None] * t2, "gap": gap, "active": active}
