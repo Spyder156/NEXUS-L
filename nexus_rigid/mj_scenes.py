@@ -88,7 +88,7 @@ def episode(seed, scene, shapes, mu_rng):
     mA, mB = rng.uniform(0.2, 1.0, 2)
     yaw = rng.uniform(-np.pi, np.pi); d = np.array([np.cos(yaw), np.sin(yaw)]); side = np.array([-d[1], d[0]])
     qA, qB = lying_quat(kA, rng, rng.uniform(-np.pi, np.pi)), lying_quat(kB, rng, rng.uniform(-np.pi, np.pi))
-    pA, pB = np.zeros(3), np.array([3.0, 3.0, 0.0])
+    pA, pB = np.zeros(3), np.array([3.0, 3.0, rest_height(kB, sB, qB)])   # unused B parked far away, resting on the floor
     vA, wA = np.zeros(3), np.zeros(3)
     finger0, vf, push_time = np.array([5.0, 5.0, 0.5]), np.zeros(3), 0.0
     if scene == "push":
