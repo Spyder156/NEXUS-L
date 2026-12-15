@@ -17,7 +17,8 @@ import rollout_b as RB
 from engine_b import Batch
 from train_rigid import ContactHead
 
-DATA = "/media/raghav/HardDrive1/NEXUS_Friction/mj_scenes"
+import os
+DATA = os.environ.get("MJ_DATA", "/media/raghav/HardDrive1/NEXUS_Friction/mj_scenes")
 dev = torch.device("cuda")
 torch.manual_seed(0)
 eps = RB.load(f"{DATA}/test_same/ep_*.npz")
