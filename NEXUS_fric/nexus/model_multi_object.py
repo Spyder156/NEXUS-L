@@ -265,6 +265,7 @@ class NEXUSDynamics(nn.Module):
         gravity: Tuple[float, float, float] = (0.0, -4.0, 0.0),
         floor_friction: str = "none",  # none | prox (Coulomb, implicit step) | smooth (explicit, eps-smoothed)
         friction_eps: float = 0.14,    # smoothing speed for floor_friction="smooth" only
+        mu_feature: bool = False,      # give the floor mu to the network as a node input (like stiffness k)
         **_: Any,
     ):
         super().__init__()
@@ -319,9 +320,10 @@ class NEXUSDynamics(nn.Module):
         if self.floor_friction not in ("none", "prox", "smooth"):
             raise ValueError(f"Unknown floor_friction: {floor_friction}")
         self.friction_eps = float(friction_eps)
+        self.mu_feature = bool(mu_feature)
         self.register_buffer("default_g_vec", torch.tensor(gravity, dtype=torch.float32).view(1, 3))
 
-        self.node_feature_dim = 14 + self.n_objects
+        self.node_feature_dim = 14 + self.n_objects + (1 if self.mu_feature else 0)
         self.node_in = nn.Linear(self.node_feature_dim, hidden)
         use_pt = (_HAS_PYG and self.encoder_type in ("auto", "point_transformer", "pt", "pyg"))
         if use_pt:
@@ -372,6 +374,7 @@ class NEXUSDynamics(nn.Module):
         vol: Optional[torch.Tensor],
         gravity_on: torch.Tensor,
         extra_force: Optional[torch.Tensor],
+        mu_feat: Any = None,
     ) -> torch.Tensor:
         n = x.size(0)
         device, dtype = x.device, x.dtype
@@ -401,7 +404,7 @@ class NEXUSDynamics(nn.Module):
             logk_node,
             g_on,
             ef,
-        ], dim=-1)
+        ] + ([self._mu_tensor(0.0 if mu_feat is None else mu_feat, n, device, dtype)] if self.mu_feature else []), dim=-1)
         h = self.node_in(feat)
         enc_edge = knn_graph_safe(x.detach() if self.coef_detach else x, self.k_knn, loop=False, backend=self.knn_backend)
         # PointTransformerConv follows PyG's [sender, receiver] convention.
@@ -558,6 +561,7 @@ class NEXUSDynamics(nn.Module):
         total_mask: Any = None,
         ext_force: Any = None,
         ext_mask: Any = None,
+        mu_feat: Any = None,
         return_tensors: bool = False,
     ) -> Tuple[torch.Tensor, torch.Tensor, Dict[str, Any]]:
         device, dtype = x.device, x.dtype
@@ -587,6 +591,7 @@ class NEXUSDynamics(nn.Module):
             mass,
             g_on,
             extra_force,
+            mu_feat,
         )
         h_coef = h
         x_coef = x.detach() if self.coef_detach else x
@@ -874,6 +879,7 @@ class NEXUSDynamics(nn.Module):
                     edge_coef_k1=edge_coef_k1,
                     edge_object_id=edge_object_id,
                     return_tensors=return_diagnostics,
+                    mu_feat=floor_mu if self.mu_feature else None,
                     **kwargs,
                 )
                 need_graph = self.training
