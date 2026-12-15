@@ -1,0 +1,4 @@
+base     plain physics  18.07 mm (median 8.47) -> per-clip fit  10.76 mm (median 4.93)
+soft_t   plain physics  18.07 mm (median 8.47) -> per-clip fit  10.04 mm (median 4.58)
+probes5  plain physics  18.44 mm (median 9.33) -> per-clip fit  12.09 mm (median 5.90)
+sub16    plain physics  17.86 mm (median 7.43) -> per-clip fit  11.71 mm (median 4.57)
