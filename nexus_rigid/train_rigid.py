@@ -21,17 +21,17 @@ import torch
 import torch.nn as nn
 
 import rollout_b as RB
-from engine_b import N_FEAT, Batch
+from engine_b import N_FEAT, N_FEAT_AGN, Batch
 
 
 class ContactHead(nn.Module):
     """mode 'dials': (mu, e, soft). mode 'corr': + sideways softness + correction impulse (3 numbers, each a
     fraction of the contact's normal impulse, bounded to +-c_max), all starting at zero."""
-    def __init__(self, hidden=64, mode="dials", c_max=0.3):
+    def __init__(self, hidden=64, mode="dials", c_max=0.3, feat_mode="full"):
         super().__init__()
-        self.mode, self.c_max = mode, c_max
+        self.mode, self.c_max, self.feat_mode = mode, c_max, feat_mode
         n_out = 3 if mode == "dials" else 7
-        self.net = nn.Sequential(nn.Linear(N_FEAT, hidden), nn.SiLU(), nn.Linear(hidden, hidden), nn.SiLU(), nn.Linear(hidden, n_out))
+        self.net = nn.Sequential(nn.Linear(N_FEAT_AGN if feat_mode == "agnostic" else N_FEAT, hidden), nn.SiLU(), nn.Linear(hidden, hidden), nn.SiLU(), nn.Linear(hidden, n_out))
         nn.init.zeros_(self.net[-1].weight); nn.init.zeros_(self.net[-1].bias)
 
     def forward(self, feat, B, a):
@@ -64,6 +64,7 @@ def main():
     ap.add_argument("--data", default="/media/raghav/HardDrive1/NEXUS_Friction/mj_scenes_v2")
     ap.add_argument("--mode", default="dials", choices=["dials", "corr"])
     ap.add_argument("--val_split", default="val")
+    ap.add_argument("--feat", default="full", choices=["full", "agnostic"])
     ap.add_argument("--out", default="/media/raghav/HardDrive1/NEXUS_Friction/rigid_runs/run")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--batch", type=int, default=32)
@@ -83,7 +84,7 @@ def main():
     train = RB.load(f"{args.data}/train/ep_*.npz", args.limit)
     val = RB.load(f"{args.data}/{args.val_split}/ep_*.npz", args.n_eval)
     sched = sorted((int(a), int(b)) for a, b in (p.split(":") for p in args.h_sched.split(",")))
-    head = ContactHead(mode=args.mode).to(dev)
+    head = ContactHead(mode=args.mode, feat_mode=args.feat).to(dev)
     opt = torch.optim.Adam(head.parameters(), lr=args.lr)
     log = []
     e0 = evaluate(val, None, dev, dt, args.sub, args.iters)

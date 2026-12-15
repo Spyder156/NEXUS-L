@@ -143,17 +143,29 @@ class Batch:
         self.device, self.dtype = device, dtype
 
 
-def contact_features(B: Batch, st, gap, n, un, ut_mag, active):
-    """Per-row features for the learned contact head: (R, F). Local and scene-agnostic."""
+def contact_features(B: Batch, st, gap, n, un, ut_mag, active, mode="full"):
+    """Per-row features for the learned contact head: (R, F). Local and scene-agnostic.
+    mode "full": shape-type one-hots (23 features). mode "agnostic": no shape types; instead 'target is the floor'
+    and the local curvature of both surfaces (1/r for round surfaces, 0 for flat), scaled by object size (18)."""
     a, b = B.row_a, B.row_b
     R = quat_to_mat(st["q"])
     p_local = B.probe_local[B.row_p]
     scale_a = B.size[a].abs().max(dim=1).values.clamp_min(1e-3)
     n_in_a = (R[a].transpose(1, 2) @ n[..., None])[..., 0]
     n_in_b = (R[b].transpose(1, 2) @ n[..., None])[..., 0]
+    cnt = torch.zeros(B.n, dtype=B.dtype, device=B.device).index_add_(0, a, active.to(B.dtype))
+    if mode == "agnostic":
+        rad_a = B.probe_rad[B.row_p]
+        curv_a = torch.where(rad_a > 0, 1.0 / rad_a.clamp_min(1e-6), torch.zeros_like(rad_a))
+        round_b = (B.kind[b] == SPHERE) | (B.kind[b] == CAPSULE)
+        curv_b = torch.where(round_b, 1.0 / B.size[b, 0].clamp_min(1e-6), torch.zeros_like(rad_a))
+        return torch.cat([
+            (gap / 0.01)[:, None], un[:, None], ut_mag[:, None], B.mu_scene[B.scene_of[a]][:, None],
+            p_local / scale_a[:, None], n_in_a, n_in_b, (B.kind[b] == PLANE).to(B.dtype)[:, None],
+            (curv_a * scale_a)[:, None], (curv_b * scale_a)[:, None],
+            (rad_a / scale_a)[:, None], (cnt[a] / 10.0)[:, None]], 1)
     onehot_a = torch.nn.functional.one_hot(B.kind[a], 4).to(B.dtype)
     onehot_b = torch.nn.functional.one_hot(B.kind[b], 4).to(B.dtype)
-    cnt = torch.zeros(B.n, dtype=B.dtype, device=B.device).index_add_(0, a, active.to(B.dtype))
     return torch.cat([
         (gap / 0.01)[:, None], un[:, None], ut_mag[:, None], B.mu_scene[B.scene_of[a]][:, None],
         p_local / scale_a[:, None], n_in_a, n_in_b, onehot_a, onehot_b,
@@ -161,6 +173,7 @@ def contact_features(B: Batch, st, gap, n, un, ut_mag, active):
 
 
 N_FEAT = 1 + 1 + 1 + 1 + 3 + 3 + 3 + 4 + 4 + 1 + 1
+N_FEAT_AGN = 1 + 1 + 1 + 1 + 3 + 3 + 3 + 1 + 1 + 1 + 1 + 1
 
 
 def step(B: Batch, st, h: float, kin_v, warm=None, params_fn=None, iters: int = 20, margin: float = 0.01,
@@ -202,7 +215,7 @@ def step(B: Batch, st, h: float, kin_v, warm=None, params_fn=None, iters: int = 
         mu = B.mu_scene[B.scene_of[a]]; e = torch.zeros_like(gap); soft = torch.zeros_like(gap); soft_t = torch.zeros_like(gap)
         corr = None
     else:
-        out = params_fn(contact_features(B, st, gap, n, un0, ut0.norm(dim=1), active), B, a)
+        out = params_fn(contact_features(B, st, gap, n, un0, ut0.norm(dim=1), active, getattr(params_fn, "feat_mode", "full")), B, a)
         mu, e, soft = out[:3]
         soft_t = out[3] if len(out) > 3 else torch.zeros_like(gap)    # optional sideways softness (friction gives a little)
         corr = out[4] if len(out) > 4 else None                         # optional correction (R, 3): fractions of lambda_n

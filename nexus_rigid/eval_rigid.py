@@ -23,7 +23,7 @@ dev = torch.device(args.device)
 models = {"zero_shot": None}
 for c in args.ckpt:
     ck = torch.load(c, map_location=dev)
-    h = ContactHead(mode=ck["args"].get("mode", "dials")).to(dev); h.load_state_dict(ck["head"]); h.eval()
+    h = ContactHead(mode=ck["args"].get("mode", "dials"), feat_mode=ck["args"].get("feat", "full")).to(dev); h.load_state_dict(ck["head"]); h.eval()
     models[c] = h
 res = {}
 for split in args.splits.split(","):
