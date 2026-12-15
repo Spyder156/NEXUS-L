@@ -70,6 +70,7 @@ def main():
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--steps", type=int, default=3000)
     ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--lr_sched", default="const", choices=["const", "cosine"])   # cosine: decays to 5% of lr at the last step
     ap.add_argument("--sub", type=int, default=4)
     ap.add_argument("--iters", type=int, default=20)
     ap.add_argument("--h_sched", default="0:6,800:12,1800:24")
@@ -86,6 +87,7 @@ def main():
     sched = sorted((int(a), int(b)) for a, b in (p.split(":") for p in args.h_sched.split(",")))
     head = ContactHead(mode=args.mode, feat_mode=args.feat).to(dev)
     opt = torch.optim.Adam(head.parameters(), lr=args.lr)
+    lr_s = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps, eta_min=0.05 * args.lr) if args.lr_sched == "cosine" else None
     log = []
     e0 = evaluate(val, None, dev, dt, args.sub, args.iters)
     print(f"[zero-shot] val marker error mm @12/24/48: {e0[12].mean():.2f} {e0[24].mean():.2f} {e0[48].mean():.2f}", flush=True)
@@ -101,6 +103,8 @@ def main():
         opt.zero_grad(); loss.backward()
         gn = float(torch.nn.utils.clip_grad_norm_(head.parameters(), 1.0))
         opt.step()
+        if lr_s is not None:
+            lr_s.step()
         if it % 25 == 0:
             print(f"[it {it}] H={H} loss {1000 * loss.item():.2f} mm grad {gn:.3f} ({time.time() - t0:.0f} s)", flush=True)
         if it % args.eval_every == 0 or it == args.steps:
