@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Full friction experiment on one pod: data from the real PhysCtrl shapes (2-object, NEXUS's own builder settings,
-# plus floor_mu per episode), then original NEXUS and NEXUS + friction trained side by side for one SEED,
-# paper schedule (20 epochs: rollouts 6 -> 12 -> 24 at epochs 0/4/12), then NEXUS's own eval at 4 and 16 substeps.
+# plus floor_mu per episode), then three models trained side by side for one SEED: original NEXUS, original + mu input
+# (control), NEXUS + friction + mu input. Paper schedule (20 epochs: rollouts 6 -> 12 -> 24 at epochs 0/4/12) at 8
+# substeps for all; then NEXUS's own eval at 8 (matched) and 16 substeps.
 # Usage on the pod: SEED=0 bash pod_full_run.sh   (expects /root/w/NEXUS_fric and /root/w/friction_tests)
 set -euo pipefail
 SEED=${SEED:-0}
@@ -34,8 +35,10 @@ if [ ! -f $D/fric2/DONE ]; then
   cd $W
 fi
 echo "[data] $(ls $D/fric2/shard_*/*.npz | wc -l) npz files"
-# 3) train both models for this seed, in parallel
-for F in none prox; do
+# 3) train the three models for this seed, in parallel. MODEL = friction:mu_feature
+MODELS="none:0 none:1 prox:1"
+for MODEL in $MODELS; do
+  F=${MODEL%%:*}; MUF=${MODEL##*:}; TAG=${F}_mu${MUF}; EXTRA=""; [ "$MUF" = 1 ] && EXTRA="--mu_feature"
   ( cd $W/NEXUS_fric && OMP_NUM_THREADS=8 python -m nexus.train_multi_object --data "$D/fric2/shard_*/*.npz" --n_objects 2 --device cuda --epochs 20 --lr 1e-4 \
       --hidden 128 --mlp_depth 2 --encoder_type simple --split 0.9 --split_by group_index --min_stored_states 49 --file_load_workers 2 \
       --num_workers_train 3 --num_workers_valid 1 --epoch_train_samples 3072 --epoch_valid_samples 256 --scale_samples 64 --rollout_steps 6 \
@@ -44,20 +47,21 @@ for F in none prox; do
       --struct_graph_preset solid --struct_add_mst --struct_long_k 8 --struct_long_start_rank 12 --struct_long_end_rank 96 --struct_long_strategy random \
       --edge_coef_mode inv_rest --edge_coef_clip_max 100 --k_obj 18 --k_knn 12 --k_pair_contact 4 --k_floor_contact 8 --model_family nexus \
       --struct_mode learned_times_k --struct_scale 100 --pair_contact_scale 60000 --floor_contact_scale 80000 --pair_contact_damping_scale 150 \
-      --floor_contact_damping_scale 150 --n_substeps 4 --acc_clip 100 --grad_clip 0.5 --tf32 --seed $SEED --floor_friction $F \
-      --exp_name full_${F}_s$SEED > $R/train_${F}_s$SEED.log 2>&1 ) &
+      --floor_contact_damping_scale 150 --n_substeps 8 --acc_clip 100 --grad_clip 0.5 --tf32 --seed $SEED --floor_friction $F $EXTRA \
+      --exp_name full_${TAG}_s$SEED > $R/train_${TAG}_s$SEED.log 2>&1 ) &
 done
 wait
-# 4) eval each final checkpoint at 4 and 16 substeps
-for F in none prox; do
-  CK=$(ls -d $W/NEXUS_fric/nexus/checkpoints_multi_object/full_${F}_s${SEED}_*/ | head -1)
-  for NS in 4 16; do
-    ( cd $W/NEXUS_fric && python -m nexus.eval_multi_object_rollout --data "$D/fric2/shard_*/*.npz" --ckpt ${CK}last.pth --out $R/eval_${F}_s${SEED}_sub$NS \
+# 4) eval each final checkpoint at 8 (matched) and 16 substeps
+for MODEL in $MODELS; do
+  F=${MODEL%%:*}; MUF=${MODEL##*:}; TAG=${F}_mu${MUF}
+  CK=$(ls -d $W/NEXUS_fric/nexus/checkpoints_multi_object/full_${TAG}_s${SEED}_*/ | head -1)
+  for NS in 8 16; do
+    ( cd $W/NEXUS_fric && python -m nexus.eval_multi_object_rollout --data "$D/fric2/shard_*/*.npz" --ckpt ${CK}last.pth --out $R/eval_${TAG}_s${SEED}_sub$NS \
         --split valid --train_split 0.9 --split_by group_index --max_per_k_tuple 0 --horizons 6 12 24 48 --require_full_horizon --n_substeps $NS \
-        > $R/eval_${F}_s${SEED}_sub$NS.log 2>&1 ) &
+        > $R/eval_${TAG}_s${SEED}_sub$NS.log 2>&1 ) &
   done
 done
 wait
-mkdir -p $R/ckpt && for F in none prox; do cp -r $(ls -d $W/NEXUS_fric/nexus/checkpoints_multi_object/full_${F}_s${SEED}_*/ | head -1) $R/ckpt/; done
+mkdir -p $R/ckpt && for MODEL in $MODELS; do F=${MODEL%%:*}; MUF=${MODEL##*:}; cp -r $(ls -d $W/NEXUS_fric/nexus/checkpoints_multi_object/full_${F}_mu${MUF}_s${SEED}_*/ | head -1) $R/ckpt/; done
 touch $R/DONE
 echo "[done] seed $SEED"
