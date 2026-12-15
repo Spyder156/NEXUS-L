@@ -10,7 +10,7 @@
   <ul>
     <li><span class="tag yes">Friction</span>NEXUS + friction has 34% lower error after 48 frames than the original, and it now stops sliding boxes. Two issues remain: stopping distances vary too little with μ, and it is worse than the original when μ = 0.</li>
     <li><span class="tag yes">Rigid engine</span>It passes all 8 known-answer tests. Boxes cannot squash or sink by construction, and it runs stably at video frame rate.</li>
-    <li><span class="tag yes">Learned contact</span>Trained on MuJoCo, it lowers the error on every test set after 1 s, including the three it never saw: drops −16%, capsules −8%, μ 0.7–0.9 −18%, and −21% on the training mix. A bug hurt this run (the finger passed through spheres); it is fixed and a clean rerun is pending.</li>
+    <li><span class="tag yes">Learned contact</span>Trained on MuJoCo: −20% error after 1 s on the training mix, and −16% for μ outside the trained range. But only about −2% on drops and capsules (an unseen scene type and shape), so it doesn't yet carry over to new kinds of scene.</li>
   </ul>
 </div>
 
@@ -98,10 +98,10 @@
   <div class="test-head"><span class="num">Part C</span><h2>Learning the contact part from MuJoCo</h2></div>
   <dl class="plain">
     <dt>What learns</dt><dd>A small network looks at each contact point (gap, approach speed, sliding speed, μ, where on the object, which shapes) and sets three numbers for it: effective μ, bounciness, and softness. Everything else stays fixed physics.</dd>
-    <dt>Training</dt><dd>1,500 MuJoCo episodes: pushes, collisions and stacks, with boxes and spheres, μ 0.2–0.7. Two seeds, on a RunPod RTX 4090, about 3 h.</dd>
+    <dt>Training</dt><dd>1,500 MuJoCo episodes: pushes, collisions and stacks, with boxes and spheres, μ 0.2–0.7. Two seeds, on a RunPod RTX 4090, about 4 h.</dd>
     <dt>Testing</dt><dd>150 episodes each: the same mix (new episodes), drops (a scene type never seen), capsules (a shape never seen), and μ 0.7–0.9 (outside the trained range). Each rollout runs 2 s from MuJoCo's first frame. Error = how far the object's centre and its 6 face points are from MuJoCo's (position and rotation together).</dd>
-    <dt>Result</dt><dd class="result">Learning lowers the error on every test set, including the three it never saw: −21%, −16%, −8% and −18% after 1 s. The two seeds agree within about 0.5 mm.</dd>
-    <dt>Caveats</dt><dd>This run was trained with a bug of mine: in pushes, the finger passed through spheres (1/6 of the training data). It is fixed, and everything here is evaluated on the fixed engine, but the network never learned finger-on-sphere contact. A clean rerun is pending. The "best" checkpoint was picked on the same-mix test set, so that number is slightly flattering.</dd>
+    <dt>Result</dt><dd class="result">After 1 s: −20% on the training mix and −16% for μ 0.7–0.9, but only −2% on drops and −2% on capsules. It carries across friction values, not yet across new scene types or shapes.</dd>
+    <dt>Caveats</dt><dd>This is the clean run, after fixing my finger-sphere bug. The earlier, buggy run showed −16% on drops and −8% on capsules; the clean run does not, so that transfer wasn't reliable. The "best" checkpoint was picked on the same-mix test set, so that number is slightly flattering. The two seeds agree within 0.4 mm on the training mix, but differ by up to 2 mm for μ 0.7–0.9.</dd>
   </dl>
   <div class="row2">
     <figure>
@@ -114,13 +114,13 @@
       <div class="fig-title">Where it helps, same-mix set (object A, 1 s)</div>
       <div class="panel"><svg class="chart" id="c-break" role="img" aria-label="Error by scene type"></svg></div>
       <div class="legend" id="c-break-legend"></div>
-      <figcaption>Big gains on pushed boxes (−35%) and colliding spheres (−29%). Slightly worse on colliding and stacked boxes. Pushed spheres are unchanged, because the finger never touched a sphere during training.</figcaption>
+      <figcaption>Big gains where sliding and turning matter: pushed boxes −37%, colliding spheres −22%, colliding boxes −13%. Pushed spheres don't improve, and stacks get slightly worse.</figcaption>
     </figure>
     <figure>
       <div class="fig-title">Training: same-mix error after 1 s</div>
       <div class="panel"><svg class="chart" id="c-curve" role="img" aria-label="Validation error during training"></svg></div>
       <div class="legend" id="c-curve-legend"></div>
-      <figcaption>Measured on the pod during training, before the finger fix, so pushed spheres count as big errors here. Read it for the trend, not the final numbers. Rollouts in training grow from 6 to 12 to 24 frames (vertical lines).</figcaption>
+      <figcaption>Checked every 150 steps on the same-mix test set. Rollouts in training grow from 6 to 12 to 24 frames (vertical lines).</figcaption>
     </figure>
     <figure>
       <div class="fig-title">Pushed boxes: error over time (<span data-pb-n></span> episodes)</div>
@@ -143,7 +143,7 @@
   <div>
     <h3>Next</h3>
     <ol>
-      <li>Rerun training with the finger fix (about 3 h, about $3) and update this page with clean numbers.</li>
+      <li>Make the transfer to new scene types and shapes real: more varied training scenes, longer training, and choosing the checkpoint on a separate validation set.</li>
       <li>Compare with NEXUS (particles + friction) on the same MuJoCo scenes without a finger: collisions, stacks, drops. NEXUS can't take a moving finger.</li>
       <li>For an "improves NEXUS" claim: a hybrid where each object is rigid or deformable, with shapes from point clouds.</li>
     </ol>
