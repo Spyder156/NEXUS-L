@@ -164,7 +164,7 @@ N_FEAT = 1 + 1 + 1 + 1 + 3 + 3 + 3 + 4 + 4 + 1 + 1
 
 
 def step(B: Batch, st, h: float, kin_v, warm=None, params_fn=None, iters: int = 20, margin: float = 0.01,
-         beta: float = 0.2, slop: float = 5e-4, g: float = 9.81, warm_factor: float = 0.95):
+         beta: float = 0.2, slop: float = 5e-4, g: float = 9.81, warm_factor: float = 0.95, max_push: float = 0.5):
     """One step of length h for all scenes. st: dict x, q, v, w (n, ...). kin_v: (n, 3) imposed velocity of
     kinematic bodies (fingers). warm: previous step's row impulses (dict ln, lt (R, 3)) or None.
     Returns new state and row impulses (next warm start)."""
@@ -214,7 +214,7 @@ def step(B: Batch, st, h: float, kin_v, warm=None, params_fn=None, iters: int = 
     gam = soft * Kn
     approach = (-un0).clamp_min(0.0)
     bounce_on = (approach * h > gap) & (approach > 2 * g * h)
-    base = torch.where(gap > 0, -gap / h, beta * (-gap - slop).clamp_min(0.0) / h)
+    base = torch.where(gap > 0, -gap / h, (beta * (-gap - slop).clamp_min(0.0) / h).clamp_max(max_push))   # overlap push-out capped
     target = torch.where(bounce_on, torch.maximum(e * approach, base), base)
 
     def apply(P, v_, w_):

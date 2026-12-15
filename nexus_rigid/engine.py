@@ -216,7 +216,7 @@ def tangents(n: torch.Tensor):
 
 def step(world: World, st, h: float, f_ext=None, tau_ext=None, kin_v=None, kin_w=None, iters: int = 40,
          margin: float = 0.01, beta: float = 0.2, slop: float = 5e-4, contact_params=None, warm=None,
-         warm_factor: float = 0.95):
+         warm_factor: float = 0.95, max_push: float = 0.5):
     """One time step of length h [s]. f_ext, tau_ext: (n, 3) world force [N] / torque [N m] on each body.
     kin_v, kin_w: (n, 3) velocities imposed on kinematic (mass 0) bodies. contact_params(ct) -> (mu, e) per
     contact may override the per-body values (this is where a learned head plugs in).
@@ -268,7 +268,7 @@ def step(world: World, st, h: float, f_ext=None, tau_ext=None, kin_v=None, kin_w
         approach = (-un0).clamp_min(0.0)
         will_hit = approach * h > gap
         bounce_on = will_hit & (approach > 2 * world.gravity * h)
-        push_out = beta * (-gap - slop).clamp_min(0.0) / h
+        push_out = (beta * (-gap - slop).clamp_min(0.0) / h).clamp_max(max_push)   # overlap push-out speed capped [m/s]
         base = torch.where(gap > 0, -gap / h, push_out)
         target = torch.where(bounce_on, torch.maximum(e * approach, base), base)
         ln = torch.zeros_like(gap); lt1 = torch.zeros_like(gap); lt2 = torch.zeros_like(gap)
