@@ -34,6 +34,7 @@ SPLITS = {   # name: (n episodes, scene types, shapes, mu range, seed offset)
     "test_scene": (150, ["drop"], ["box", "sphere"], (0.2, 0.7), 200000),
     "test_shape": (150, ["push", "collide", "stack"], ["capsule"], (0.2, 0.7), 300000),
     "test_mu":    (150, ["push", "collide", "stack"], ["box", "sphere"], (0.7, 0.9), 400000),
+    "val":        (150, ["push", "collide", "stack"], ["box", "sphere"], (0.2, 0.7), 500000),   # checkpoint selection only
 }
 
 
