@@ -199,9 +199,11 @@ def step(B: Batch, st, h: float, kin_v, warm=None, params_fn=None, iters: int = 
     un0 = (u0 * n).sum(1)
     ut0 = u0 - un0[:, None] * n
     if params_fn is None:
-        mu = B.mu_scene[B.scene_of[a]]; e = torch.zeros_like(gap); soft = torch.zeros_like(gap)
+        mu = B.mu_scene[B.scene_of[a]]; e = torch.zeros_like(gap); soft = torch.zeros_like(gap); soft_t = torch.zeros_like(gap)
     else:
-        mu, e, soft = params_fn(contact_features(B, st, gap, n, un0, ut0.norm(dim=1), active), B, a)
+        out = params_fn(contact_features(B, st, gap, n, un0, ut0.norm(dim=1), active), B, a)
+        mu, e, soft = out[:3]
+        soft_t = out[3] if len(out) > 3 else torch.zeros_like(gap)    # optional sideways softness (friction gives a little)
     cnt = torch.zeros(B.n, dtype=B.dtype, device=B.device).index_add_(0, a, act).index_add_(0, b, act)
 
     def k_eff(dvec):
@@ -212,6 +214,7 @@ def step(B: Batch, st, h: float, kin_v, warm=None, params_fn=None, iters: int = 
 
     Kn, Kt1, Kt2 = k_eff(n), k_eff(t1), k_eff(t2)
     gam = soft * Kn
+    gt1, gt2 = soft_t * Kt1, soft_t * Kt2                               # sideways regularisation (0 = hard Coulomb)
     approach = (-un0).clamp_min(0.0)
     bounce_on = (approach * h > gap) & (approach > 2 * g * h)
     base = torch.where(gap > 0, -gap / h, (beta * (-gap - slop).clamp_min(0.0) / h).clamp_max(max_push))   # overlap push-out capped
@@ -235,8 +238,8 @@ def step(B: Batch, st, h: float, kin_v, warm=None, params_fn=None, iters: int = 
     for _ in range(iters):
         u = relvel(v, w)
         ln_new = ((ln + (target - (u * n).sum(1) - gam * ln) / (Kn + gam)).clamp_min(0.0)) * act
-        a1 = lt1 - (u * t1).sum(1) / Kt1
-        a2 = lt2 - (u * t2).sum(1) / Kt2
+        a1 = lt1 - ((u * t1).sum(1) + gt1 * lt1) / (Kt1 + gt1)
+        a2 = lt2 - ((u * t2).sum(1) + gt2 * lt2) / (Kt2 + gt2)
         s = torch.clamp(mu * ln_new / torch.sqrt(a1 * a1 + a2 * a2 + 1e-20), max=1.0)
         a1, a2 = a1 * s * act, a2 * s * act
         P = (ln_new - ln)[:, None] * n + (a1 - lt1)[:, None] * t1 + (a2 - lt2)[:, None] * t2
