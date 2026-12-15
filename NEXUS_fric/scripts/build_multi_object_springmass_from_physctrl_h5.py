@@ -790,7 +790,7 @@ def build_dataset(args: argparse.Namespace) -> None:
                     "floor_height": np.float32(args.floor_height), "env_normals": env_normals.astype(np.float32), "floor_mu": np.float32(floor_mu),
                     "has_floor": np.int64(str(args.floor_mode) != "none"), "has_gravity": np.int64(str(args.gravity_mode) != "never"), "has_external_force": np.int64(fmeta.get("force_active", 0)),
                     "n_obj": np.int64(n_obj), "n_env": np.int64(n_total - n_obj), "n_obj_each": np.int64(args.target_n_obj_each),
-                    "group_index": np.int64(group_idx), "multi_index": np.int64(group_idx), "repeat_index": np.int64(rep), "k_tuple_index": np.int64(k_idx),
+                    "group_index": np.int64(int(args.group_offset) + group_idx), "multi_index": np.int64(int(args.group_offset) + group_idx), "repeat_index": np.int64(rep), "k_tuple_index": np.int64(k_idx),
                     "shape_indices": np.asarray(shape_ids, dtype=np.int64),
                     "source_h5_list": np.asarray([geoms[int(i)].h5_path for i in shape_ids], dtype=object),
                     "layout": np.asarray(init.layout), "target_contact_time": np.float32(init.target_contact_time), "relative_speed": np.float32(init.relative_speed),
@@ -879,6 +879,7 @@ def build_argparser() -> argparse.ArgumentParser:
     p.add_argument("--force_duration_max", type=int, default=8)
     p.add_argument("--force_total", type=str2bool, default=False)
     p.add_argument("--ext_force_save_mode", default="extra", choices=["extra", "total"])
+    p.add_argument("--group_offset", type=int, default=0, help="added to stored group_index so parallel shards get unique groups (train/valid split is by group)")
     p.add_argument("--floor_mu_values", default="", help="comma list of object-floor Coulomb coefficients, one sampled per episode; empty = frictionless (original)")
     return p
 
