@@ -25,9 +25,13 @@ from engine_b import N_FEAT, Batch
 
 
 class ContactHead(nn.Module):
-    def __init__(self, hidden=64):
+    """mode 'dials': (mu, e, soft). mode 'corr': + sideways softness + correction impulse (3 numbers, each a
+    fraction of the contact's normal impulse, bounded to +-c_max), all starting at zero."""
+    def __init__(self, hidden=64, mode="dials", c_max=0.3):
         super().__init__()
-        self.net = nn.Sequential(nn.Linear(N_FEAT, hidden), nn.SiLU(), nn.Linear(hidden, hidden), nn.SiLU(), nn.Linear(hidden, 3))
+        self.mode, self.c_max = mode, c_max
+        n_out = 3 if mode == "dials" else 7
+        self.net = nn.Sequential(nn.Linear(N_FEAT, hidden), nn.SiLU(), nn.Linear(hidden, hidden), nn.SiLU(), nn.Linear(hidden, n_out))
         nn.init.zeros_(self.net[-1].weight); nn.init.zeros_(self.net[-1].bias)
 
     def forward(self, feat, B, a):
@@ -35,7 +39,11 @@ class ContactHead(nn.Module):
         mu = B.mu_scene[B.scene_of[a]] * torch.exp(0.7 * torch.tanh(o[:, 0]))
         e = torch.sigmoid(o[:, 1] - 3.0)
         soft = 0.1 * nn.functional.softplus(o[:, 2])
-        return mu, e, soft
+        if self.mode == "dials":
+            return mu, e, soft
+        soft_t = 0.1 * nn.functional.softplus(o[:, 3] - 4.0)          # ~0.002 at start
+        corr = self.c_max * torch.tanh(o[:, 4:7])                       # 0 at start
+        return mu, e, soft, soft_t, corr
 
 
 def evaluate(eps, head, device, dtype, sub, iters, H=48, bs=50, n_box=3):
@@ -53,7 +61,9 @@ def evaluate(eps, head, device, dtype, sub, iters, H=48, bs=50, n_box=3):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default="/media/raghav/HardDrive1/NEXUS_Friction/mj_scenes")
+    ap.add_argument("--data", default="/media/raghav/HardDrive1/NEXUS_Friction/mj_scenes_v2")
+    ap.add_argument("--mode", default="dials", choices=["dials", "corr"])
+    ap.add_argument("--val_split", default="val")
     ap.add_argument("--out", default="/media/raghav/HardDrive1/NEXUS_Friction/rigid_runs/run")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--batch", type=int, default=32)
@@ -71,9 +81,9 @@ def main():
     out = pathlib.Path(args.out); out.mkdir(parents=True, exist_ok=True)
     dev, dt = torch.device(args.device), torch.float32
     train = RB.load(f"{args.data}/train/ep_*.npz", args.limit)
-    val = RB.load(f"{args.data}/test_same/ep_*.npz", args.n_eval)
+    val = RB.load(f"{args.data}/{args.val_split}/ep_*.npz", args.n_eval)
     sched = sorted((int(a), int(b)) for a, b in (p.split(":") for p in args.h_sched.split(",")))
-    head = ContactHead().to(dev)
+    head = ContactHead(mode=args.mode).to(dev)
     opt = torch.optim.Adam(head.parameters(), lr=args.lr)
     log = []
     e0 = evaluate(val, None, dev, dt, args.sub, args.iters)

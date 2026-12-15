@@ -22,7 +22,8 @@ args = ap.parse_args()
 dev = torch.device(args.device)
 models = {"zero_shot": None}
 for c in args.ckpt:
-    h = ContactHead().to(dev); h.load_state_dict(torch.load(c, map_location=dev)["head"]); h.eval()
+    ck = torch.load(c, map_location=dev)
+    h = ContactHead(mode=ck["args"].get("mode", "dials")).to(dev); h.load_state_dict(ck["head"]); h.eval()
     models[c] = h
 res = {}
 for split in args.splits.split(","):
